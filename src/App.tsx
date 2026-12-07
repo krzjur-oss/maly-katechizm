@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Award, BookOpen, Gamepad2, ShieldCheck } from 'lucide-react';
 import { GamesHub } from './components/GamesHub';
+import { OfflineBanner } from './components/PWAInstallControls';
 import { ProgressAndParentView } from './components/ProgressAndParentView';
 import { StudyReader } from './components/StudyReader';
 import { TopicsCatalog } from './components/TopicsCatalog';
@@ -133,6 +134,7 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        <OfflineBanner />
         {activeTab === 'nauka' && activeTopic && (
           <StudyReader
             topic={activeTopic}

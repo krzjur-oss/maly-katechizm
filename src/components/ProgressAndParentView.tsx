@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
 import { GameMode, ProgressMap } from '../types/catechism';
+import { PWAInstallButton } from './PWAInstallControls';
 
 interface ProgressAndParentViewProps {
   mode: 'postepy' | 'rodzic';
@@ -51,20 +52,24 @@ export function ProgressAndParentView({
   return (
     <div className="space-y-6 pb-24 lg:pb-10">
       {/* Header */}
-      <div className="border-b border-stone-200 pb-5">
-        <p className="text-xs font-medium text-stone-500">
-          {mode === 'postepy' ? 'Twoja droga nauki' : 'Panel dla taty i katechety'}
-        </p>
-        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-stone-900">
-          {mode === 'postepy'
-            ? 'Postępy w nauce katechizmu'
-            : 'Lista kontrolna i sprawdzian ustny'}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-stone-600">
-          {mode === 'postepy'
-            ? 'Zobacz, ile modlitw i prawd wiary już opanowałeś oraz co warto powtórzyć dzisiaj.'
-            : 'Tutaj możesz odznaczyć tematy zaliczone ustnie podczas wspólnej modlitwy i sprawdzić wyniki z quizów.'}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-stone-200 pb-5">
+        <div>
+          <p className="text-xs font-medium text-stone-500">
+            {mode === 'postepy' ? 'Twoja droga nauki' : 'Panel dla taty i katechety'}
+          </p>
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-stone-900">
+            {mode === 'postepy'
+              ? 'Postępy w nauce katechizmu'
+              : 'Lista kontrolna i sprawdzian ustny'}
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-stone-600">
+            {mode === 'postepy'
+              ? 'Zobacz, ile modlitw i prawd wiary już opanowałeś oraz co warto powtórzyć dzisiaj.'
+              : 'Tutaj możesz odznaczyć tematy zaliczone ustnie podczas wspólnej modlitwy i sprawdzić wyniki z quizów.'}
+          </p>
+        </div>
+
+        <PWAInstallButton />
       </div>
 
       {/* Summary Stats Row */}

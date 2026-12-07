@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, Gamepad2, Search } from 'lucide-react';
+import heroBookImg from '../assets/images/hero_catechism_book_1796664351627.jpg';
+import doveBadgeImg from '../assets/images/badge_prayers_dove_1796664351080.jpg';
+import lanternBadgeImg from '../assets/images/badge_truths_lantern_1796664351642.jpg';
 import { CATECHISM_TOPICS } from '../data/catechismData';
 import { GameMode, ProgressMap, TopicCategory } from '../types/catechism';
+import { PWAInstallButton } from './PWAInstallControls';
 
 interface TopicsCatalogProps {
   progress: ProgressMap;
@@ -76,6 +80,8 @@ export function TopicsCatalog({
                 <Gamepad2 className="h-4 w-4 text-blue-700" aria-hidden="true" />
                 <span>Wielki Quiz</span>
               </button>
+
+              <PWAInstallButton />
             </div>
 
             <div className="flex flex-wrap items-center gap-4 border-t border-stone-100 pt-4 text-xs text-stone-500">
@@ -92,7 +98,7 @@ export function TopicsCatalog({
           <div className="relative min-h-[200px] lg:col-span-5 bg-stone-100">
             {!heroImgError ? (
               <img
-                src="/src/assets/images/hero_catechism_book_1796664351627.jpg"
+                src={heroBookImg}
                 alt="Ilustrowana książeczka do nauki modlitw na słonecznym drewnianym biurku"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgError(true)}
@@ -232,7 +238,7 @@ export function TopicsCatalog({
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex items-center gap-4 rounded-3xl border border-stone-200 bg-white p-4 sm:p-5">
           <img
-            src="/src/assets/images/badge_prayers_dove_1796664351080.jpg"
+            src={doveBadgeImg}
             alt="Akwarelowa ilustracja gołębicy z gałązką oliwną"
             referrerPolicy="no-referrer"
             className="h-20 w-20 shrink-0 rounded-2xl object-cover border border-stone-100"
@@ -249,7 +255,7 @@ export function TopicsCatalog({
 
         <div className="flex items-center gap-4 rounded-3xl border border-stone-200 bg-white p-4 sm:p-5">
           <img
-            src="/src/assets/images/badge_truths_lantern_1796664351642.jpg"
+            src={lanternBadgeImg}
             alt="Akwarelowa ilustracja złotej latarenki i zwoju"
             referrerPolicy="no-referrer"
             className="h-20 w-20 shrink-0 rounded-2xl object-cover border border-stone-100"
