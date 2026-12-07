@@ -59,6 +59,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg,woff,woff2}'],
+          globIgnores: ['**/aistudio/**'],
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {
