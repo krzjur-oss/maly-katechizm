@@ -53,7 +53,7 @@ export function TopicsCatalog({
                 18 modlitw i prawd katechetycznych · Nauka z podświetlaniem
               </p>
               <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 leading-[1.15]">
-                Ucz się modlitw krok po kroku razem z tatą
+                Ucz się modlitw krok po kroku razem z rodzicami
               </h1>
               <p className="max-w-xl text-sm sm:text-base leading-relaxed text-stone-600">
                 Czytaj tekst z podświetlaniem słowo po słowie, odkrywaj zakryte fragmenty i utrwalaj wiadomości w interaktywnych grach oraz quizach.

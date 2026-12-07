@@ -55,7 +55,7 @@ export function ProgressAndParentView({
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-stone-200 pb-5">
         <div>
           <p className="text-xs font-medium text-stone-500">
-            {mode === 'postepy' ? 'Twoja droga nauki' : 'Panel dla taty i katechety'}
+            {mode === 'postepy' ? 'Twoja droga nauki' : 'Panel dla rodziców'}
           </p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-stone-900">
             {mode === 'postepy'
@@ -83,7 +83,7 @@ export function ProgressAndParentView({
         </div>
 
         <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <p className="text-xs font-medium text-stone-500">Zaliczone z tatą</p>
+          <p className="text-xs font-medium text-stone-500">Zaliczone z rodzicem</p>
           <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-emerald-700">
             {parentVerifiedCount} / 18
           </p>
@@ -210,7 +210,7 @@ export function ProgressAndParentView({
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="font-medium text-emerald-700">
-                          {isVerified ? 'Zaliczone z tatą' : 'Oznaczone przez ucznia'}
+                          {isVerified ? 'Zaliczone z rodzicem' : 'Oznaczone przez ucznia'}
                         </span>
                       </>
                     )}

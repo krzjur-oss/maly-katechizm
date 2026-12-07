@@ -115,7 +115,7 @@ export default function App() {
                 activeTab === 'rodzic' ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8' : ''
               }`}
             >
-              Dla Taty i Katechety
+              Dla rodziców
             </button>
           </nav>
 
@@ -201,7 +201,7 @@ export default function App() {
               { id: 'nauka', label: 'Nauka', icon: BookOpen },
               { id: 'gry', label: 'Gry', icon: Gamepad2 },
               { id: 'postepy', label: 'Postępy', icon: Award },
-              { id: 'rodzic', label: 'Dla Taty', icon: ShieldCheck },
+              { id: 'rodzic', label: 'Dla rodziców', icon: ShieldCheck },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
