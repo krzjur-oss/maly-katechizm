@@ -12,12 +12,42 @@ const DEFAULT_TOPIC_PROGRESS: TopicProgress = {
   verifiedByParent: false,
 };
 
+const VALID_TOPIC_IDS = new Set(CATECHISM_TOPICS.map((t) => t.id));
+
+function toSafeCount(val: unknown, max = 100000): number {
+  return typeof val === 'number' && Number.isFinite(val) && val >= 0
+    ? Math.min(Math.floor(val), max)
+    : 0;
+}
+
 function loadInitialProgress(): ProgressMap {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as ProgressMap;
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+
+    const sanitized: ProgressMap = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!VALID_TOPIC_IDS.has(key) || !value || typeof value !== 'object' || Array.isArray(value)) {
+        continue;
+      }
+      const record = value as Record<string, unknown>;
+      sanitized[key] = {
+        studiedCount: toSafeCount(record.studiedCount),
+        bestQuizScore: Math.min(100, toSafeCount(record.bestQuizScore, 100)),
+        gamesWon: toSafeCount(record.gamesWon),
+        masteredByChild: record.masteredByChild === true,
+        verifiedByParent: record.verifiedByParent === true,
+        lastPracticedAt:
+          typeof record.lastPracticedAt === 'string' && !Number.isNaN(Date.parse(record.lastPracticedAt))
+            ? record.lastPracticedAt
+            : undefined,
+      };
+    }
+    return sanitized;
   } catch {
     return {};
   }

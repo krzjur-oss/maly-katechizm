@@ -76,7 +76,16 @@ export function StudyReader({
     return topic.segments.map((seg) => seg.text.split(/\s+/).filter(Boolean));
   }, [topic.segments]);
 
+  const [speechPollTick, setSpeechPollTick] = useState(0);
+  const speechDoneRef = useRef<boolean>(true);
+  const speechSafetyTimerRef = useRef<number | null>(null);
+
   const stopSpeech = useCallback(() => {
+    speechDoneRef.current = true;
+    if (speechSafetyTimerRef.current !== null) {
+      window.clearTimeout(speechSafetyTimerRef.current);
+      speechSafetyTimerRef.current = null;
+    }
     if (speechAvailable) {
       window.speechSynthesis.cancel();
     }
@@ -101,8 +110,15 @@ export function StudyReader({
   // Speak active segment when voiceEnabled and playing
   const speakSegment = useCallback(
     (segmentText: string) => {
-      if (!voiceEnabled || !speechAvailable) return;
+      if (!voiceEnabled || !speechAvailable) {
+        speechDoneRef.current = true;
+        return;
+      }
       window.speechSynthesis.cancel();
+      if (speechSafetyTimerRef.current !== null) {
+        window.clearTimeout(speechSafetyTimerRef.current);
+      }
+      speechDoneRef.current = false;
       const utterance = new SpeechSynthesisUtterance(segmentText);
       utterance.lang = 'pl-PL';
       utterance.rate = pace === 'slow' ? 0.78 : pace === 'fast' ? 1.12 : 0.94;
@@ -111,6 +127,16 @@ export function StudyReader({
       if (polishVoice) {
         utterance.voice = polishVoice;
       }
+      utterance.onend = () => {
+        speechDoneRef.current = true;
+      };
+      utterance.onerror = () => {
+        speechDoneRef.current = true;
+      };
+      // Safety fallback in case browser TTS does not fire onend
+      speechSafetyTimerRef.current = window.setTimeout(() => {
+        speechDoneRef.current = true;
+      }, 12000);
       window.speechSynthesis.speak(utterance);
     },
     [voiceEnabled, speechAvailable, pace]
@@ -121,13 +147,13 @@ export function StudyReader({
     if (isPlaying && voiceEnabled) {
       const seg = topic.segments[activeSegmentIndex];
       if (seg) {
-        const prefix = seg.label ? `${seg.label} ` : '';
+        const prefix = seg.label && seg.label !== 'Wstęp' ? `${seg.label} ` : '';
         speakSegment(`${prefix}${seg.text}`);
       }
     }
   }, [isPlaying, activeSegmentIndex, voiceEnabled, topic.segments, speakSegment]);
 
-  // Word-by-word highlight timer
+  // Word-by-word highlight timer (waits for speech end if voiceEnabled is active)
   useEffect(() => {
     if (!isPlaying) return;
 
@@ -138,30 +164,35 @@ export function StudyReader({
 
     const wordsInCurrent = segmentWords[activeSegmentIndex] ?? [];
     const intervalMs = WORD_PACE_MS[pace];
+    const isAtEndOfSegment = activeWordIndex + 1 >= wordsInCurrent.length;
 
     const timer = window.setTimeout(() => {
-      if (activeWordIndex + 1 < wordsInCurrent.length) {
+      if (!isAtEndOfSegment) {
         setActiveWordIndex((w) => w + 1);
+      } else if (voiceEnabled && speechAvailable && !speechDoneRef.current) {
+        setSpeechPollTick((t) => t + 1);
       } else if (activeSegmentIndex + 1 < topic.segments.length) {
         setActiveSegmentIndex((s) => s + 1);
         setActiveWordIndex(0);
       } else {
-        // Finished whole prayer
         setIsPlaying(false);
         setActiveWordIndex(-1);
         stopSpeech();
       }
-    }, activeWordIndex === -1 ? 180 : intervalMs);
+    }, activeWordIndex === -1 ? 180 : isAtEndOfSegment && voiceEnabled && !speechDoneRef.current ? 250 : intervalMs);
 
     return () => window.clearTimeout(timer);
   }, [
     isPlaying,
     activeSegmentIndex,
     activeWordIndex,
+    speechPollTick,
     segmentWords,
     topic.segments.length,
     topic.id,
     pace,
+    voiceEnabled,
+    speechAvailable,
     onRecordStudy,
     stopSpeech,
   ]);
