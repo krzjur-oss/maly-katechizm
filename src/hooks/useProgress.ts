@@ -66,14 +66,20 @@ export function useProgress() {
 
   const getTopicProgress = useCallback(
     (topicId: string): TopicProgress => {
+      if (!VALID_TOPIC_IDS.has(topicId) || !Object.hasOwn(progress, topicId)) {
+        return DEFAULT_TOPIC_PROGRESS;
+      }
       return progress[topicId] ?? DEFAULT_TOPIC_PROGRESS;
     },
     [progress]
   );
 
   const recordStudy = useCallback((topicId: string) => {
+    if (!VALID_TOPIC_IDS.has(topicId)) return;
     setProgress((prev) => {
-      const current = prev[topicId] ?? DEFAULT_TOPIC_PROGRESS;
+      const current = Object.hasOwn(prev, topicId)
+        ? prev[topicId]
+        : DEFAULT_TOPIC_PROGRESS;
       return {
         ...prev,
         [topicId]: {
@@ -86,8 +92,11 @@ export function useProgress() {
   }, []);
 
   const recordGameWin = useCallback((topicId: string) => {
+    if (!VALID_TOPIC_IDS.has(topicId)) return;
     setProgress((prev) => {
-      const current = prev[topicId] ?? DEFAULT_TOPIC_PROGRESS;
+      const current = Object.hasOwn(prev, topicId)
+        ? prev[topicId]
+        : DEFAULT_TOPIC_PROGRESS;
       return {
         ...prev,
         [topicId]: {
@@ -100,13 +109,17 @@ export function useProgress() {
   }, []);
 
   const recordQuizScore = useCallback((topicId: string, scorePercent: number) => {
+    if (!VALID_TOPIC_IDS.has(topicId) || !Number.isFinite(scorePercent)) return;
+    const clampedScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
     setProgress((prev) => {
-      const current = prev[topicId] ?? DEFAULT_TOPIC_PROGRESS;
+      const current = Object.hasOwn(prev, topicId)
+        ? prev[topicId]
+        : DEFAULT_TOPIC_PROGRESS;
       return {
         ...prev,
         [topicId]: {
           ...current,
-          bestQuizScore: Math.max(current.bestQuizScore, scorePercent),
+          bestQuizScore: Math.max(current.bestQuizScore, clampedScore),
           lastPracticedAt: new Date().toISOString(),
         },
       };
@@ -114,8 +127,11 @@ export function useProgress() {
   }, []);
 
   const toggleMasteredByChild = useCallback((topicId: string) => {
+    if (!VALID_TOPIC_IDS.has(topicId)) return;
     setProgress((prev) => {
-      const current = prev[topicId] ?? DEFAULT_TOPIC_PROGRESS;
+      const current = Object.hasOwn(prev, topicId)
+        ? prev[topicId]
+        : DEFAULT_TOPIC_PROGRESS;
       return {
         ...prev,
         [topicId]: {
@@ -128,8 +144,11 @@ export function useProgress() {
   }, []);
 
   const toggleVerifiedByParent = useCallback((topicId: string) => {
+    if (!VALID_TOPIC_IDS.has(topicId)) return;
     setProgress((prev) => {
-      const current = prev[topicId] ?? DEFAULT_TOPIC_PROGRESS;
+      const current = Object.hasOwn(prev, topicId)
+        ? prev[topicId]
+        : DEFAULT_TOPIC_PROGRESS;
       return {
         ...prev,
         [topicId]: {

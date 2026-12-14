@@ -39,6 +39,31 @@ const WORD_PACE_MS: Record<PaceSpeed, number> = {
   fast: 270,
 };
 
+function pickPolishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const polishVoices = voices.filter((v) => {
+    const lang = v.lang.replace('_', '-').toLowerCase();
+    return lang === 'pl' || lang.startsWith('pl-');
+  });
+  if (polishVoices.length === 0) return null;
+
+  const preferredNames = ['google polski', 'paulina', 'zosia', 'krzysztof', 'adam', 'marek', 'ewa'];
+  const scored = [...polishVoices].sort((a, b) => {
+    const score = (v: SpeechSynthesisVoice) => {
+      let s = 0;
+      const lang = v.lang.replace('_', '-').toLowerCase();
+      const name = v.name.toLowerCase();
+      if (lang === 'pl-pl') s += 10;
+      if (v.localService) s += 3;
+      if (preferredNames.some((p) => name.includes(p))) s += 5;
+      if (v.default) s += 1;
+      return s;
+    };
+    return score(b) - score(a);
+  });
+
+  return scored[0] ?? null;
+}
+
 function maskWord(word: string, mode: MaskMode): string {
   const match = word.match(/^([A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+)(.*)$/);
   if (!match) return word;
@@ -71,6 +96,30 @@ export function StudyReader({
 
   const studyLoggedRef = useRef<string | null>(null);
   const speechAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() =>
+    speechAvailable ? window.speechSynthesis.getVoices() : []
+  );
+  const [voicesLoaded, setVoicesLoaded] = useState<boolean>(() =>
+    speechAvailable ? window.speechSynthesis.getVoices().length > 0 : false
+  );
+
+  useEffect(() => {
+    if (!speechAvailable) return;
+    const syncVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      setVoices(list);
+      if (list.length > 0) {
+        setVoicesLoaded(true);
+      }
+    };
+    syncVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', syncVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', syncVoices);
+    };
+  }, [speechAvailable]);
+
+  const polishVoice = useMemo(() => pickPolishVoice(voices), [voices]);
 
   // Tokenize each segment into words
   const segmentWords = useMemo(() => {
@@ -80,9 +129,11 @@ export function StudyReader({
   const [speechPollTick, setSpeechPollTick] = useState(0);
   const speechDoneRef = useRef<boolean>(true);
   const speechSafetyTimerRef = useRef<number | null>(null);
+  const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const stopSpeech = useCallback(() => {
     speechDoneRef.current = true;
+    activeUtteranceRef.current = null;
     if (speechSafetyTimerRef.current !== null) {
       window.clearTimeout(speechSafetyTimerRef.current);
       speechSafetyTimerRef.current = null;
@@ -108,7 +159,7 @@ export function StudyReader({
     };
   }, [stopSpeech]);
 
-  // Speak active segment when voiceEnabled and playing
+  // Speak active segment in Polish when voiceEnabled and playing
   const speakSegment = useCallback(
     (segmentText: string) => {
       if (!voiceEnabled || !speechAvailable) {
@@ -116,31 +167,46 @@ export function StudyReader({
         return;
       }
       window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       if (speechSafetyTimerRef.current !== null) {
         window.clearTimeout(speechSafetyTimerRef.current);
       }
       speechDoneRef.current = false;
+
+      const latestVoices = window.speechSynthesis.getVoices();
+      const selectedVoice = polishVoice ?? pickPolishVoice(latestVoices);
+
       const utterance = new SpeechSynthesisUtterance(segmentText);
-      utterance.lang = 'pl-PL';
-      utterance.rate = pace === 'slow' ? 0.78 : pace === 'fast' ? 1.12 : 0.94;
-      const voices = window.speechSynthesis.getVoices();
-      const polishVoice = voices.find((v) => v.lang.toLowerCase().startsWith('pl'));
-      if (polishVoice) {
-        utterance.voice = polishVoice;
+      utterance.lang = selectedVoice?.lang ? selectedVoice.lang.replace('_', '-') : 'pl-PL';
+      if (selectedVoice) {
+        utterance.voice = selectedVoice;
       }
+      utterance.rate = pace === 'slow' ? 0.78 : pace === 'fast' ? 1.12 : 0.94;
+      utterance.pitch = 1;
+
       utterance.onend = () => {
-        speechDoneRef.current = true;
+        if (activeUtteranceRef.current === utterance) {
+          activeUtteranceRef.current = null;
+          speechDoneRef.current = true;
+        }
       };
       utterance.onerror = () => {
-        speechDoneRef.current = true;
+        if (activeUtteranceRef.current === utterance) {
+          activeUtteranceRef.current = null;
+          speechDoneRef.current = true;
+        }
       };
+
+      activeUtteranceRef.current = utterance;
       // Safety fallback in case browser TTS does not fire onend
       speechSafetyTimerRef.current = window.setTimeout(() => {
         speechDoneRef.current = true;
-      }, 12000);
+      }, 15000);
       window.speechSynthesis.speak(utterance);
     },
-    [voiceEnabled, speechAvailable, pace]
+    [voiceEnabled, speechAvailable, pace, polishVoice]
   );
 
   // Trigger voice when segment advances while playing
@@ -230,7 +296,8 @@ export function StudyReader({
     setActiveWordIndex(0);
     if (voiceEnabled && speechAvailable) {
       const seg = topic.segments[segIndex];
-      speakSegment(seg.text);
+      const prefix = seg.label && seg.label !== 'Wstęp' ? `${seg.label} ` : '';
+      speakSegment(`${prefix}${seg.text}`);
     }
     if (studyLoggedRef.current !== topic.id) {
       studyLoggedRef.current = topic.id;
@@ -503,27 +570,48 @@ export function StudyReader({
             </div>
 
             {speechAvailable && (
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !voiceEnabled;
-                  setVoiceEnabled(next);
-                  if (!next) stopSpeech();
-                }}
-                aria-pressed={voiceEnabled}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-                  voiceEnabled
-                    ? 'border-blue-300 bg-blue-50 text-blue-800'
-                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
-                }`}
-              >
-                {voiceEnabled ? (
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <VolumeX className="h-4 w-4" aria-hidden="true" />
+              <div className="flex flex-col items-end gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !voiceEnabled;
+                    setVoiceEnabled(next);
+                    if (!next) {
+                      stopSpeech();
+                    } else {
+                      const list = window.speechSynthesis.getVoices();
+                      if (list.length > 0) {
+                        setVoices(list);
+                        setVoicesLoaded(true);
+                      }
+                    }
+                  }}
+                  aria-pressed={voiceEnabled}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                    voiceEnabled
+                      ? 'border-blue-300 bg-blue-50 text-blue-800'
+                      : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100'
+                  }`}
+                >
+                  {voiceEnabled ? (
+                    <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {voiceEnabled
+                      ? polishVoice
+                        ? 'Lektor PL włączony'
+                        : 'Lektor (pl-PL) włączony'
+                      : 'Włącz lektora PL'}
+                  </span>
+                </button>
+                {voiceEnabled && voicesLoaded && !polishVoice && (
+                  <p className="text-[11px] text-amber-800">
+                    Brak zainstalowanego polskiego głosu w systemie — używam wymowy pl-PL.
+                  </p>
                 )}
-                <span>{voiceEnabled ? 'Lektor włączony' : 'Włącz lektora'}</span>
-              </button>
+              </div>
             )}
           </div>
         </section>
