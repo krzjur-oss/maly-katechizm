@@ -14,6 +14,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { CATECHISM_TOPICS } from '../data/catechismData';
 import { CatechismTopic, GameMode, TopicProgress } from '../types/catechism';
 
 type MaskMode = 'full' | 'every4' | 'every2' | 'initials';
@@ -278,7 +279,7 @@ export function StudyReader({
 
         <div className="flex items-center gap-2 text-sm text-stone-500">
           <span className="tabular-nums font-medium text-stone-700">
-            Temat {topic.number} z 18
+            Temat {topic.number} z {CATECHISM_TOPICS.length}
           </span>
           <span aria-hidden="true">·</span>
           <span>{topic.categoryLabel}</span>

@@ -77,7 +77,7 @@ export function ProgressAndParentView({
         <div className="rounded-2xl border border-stone-200 bg-white p-4">
           <p className="text-xs font-medium text-stone-500">Opanowane tematy</p>
           <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-stone-900">
-            {masteredCount} / 18
+            {masteredCount} / {CATECHISM_TOPICS.length}
           </p>
           <p className="mt-0.5 text-xs tabular-nums text-stone-500">{completionPercent}% całości</p>
         </div>
@@ -85,7 +85,7 @@ export function ProgressAndParentView({
         <div className="rounded-2xl border border-stone-200 bg-white p-4">
           <p className="text-xs font-medium text-stone-500">Zaliczone z rodzicem</p>
           <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-emerald-700">
-            {parentVerifiedCount} / 18
+            {parentVerifiedCount} / {CATECHISM_TOPICS.length}
           </p>
           <p className="mt-0.5 text-xs text-stone-500">Potwierdzone ustnie</p>
         </div>
@@ -117,7 +117,7 @@ export function ProgressAndParentView({
               filterMode === 'all' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
             }`}
           >
-            Wszystkie (18)
+            Wszystkie ({CATECHISM_TOPICS.length})
           </button>
           <button
             type="button"
@@ -126,7 +126,7 @@ export function ProgressAndParentView({
               filterMode === 'todo' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
             }`}
           >
-            Do nauki ({18 - masteredCount})
+            Do nauki ({CATECHISM_TOPICS.length - masteredCount})
           </button>
         </div>
 
@@ -167,12 +167,12 @@ export function ProgressAndParentView({
         )}
       </div>
 
-      {/* 18 Topics Checklist */}
+      {/* Topics Checklist */}
       {visibleTopics.length === 0 ? (
         <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-8 text-center space-y-2">
           <Award className="mx-auto h-8 w-8 text-emerald-600" aria-hidden="true" />
           <h2 className="font-display text-xl font-semibold text-emerald-950">
-            Wszystkie 18 tematów zostały opanowane!
+            Wszystkie {CATECHISM_TOPICS.length} tematów zostały opanowane!
           </h2>
           <p className="text-sm text-emerald-800">
             Możesz teraz zagrać w Wielki Quiz, aby utrwalić wiedzę.

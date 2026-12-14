@@ -99,7 +99,9 @@ export function GamesHub({
             className="min-h-[44px] w-full sm:max-w-md rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2 text-sm font-medium text-stone-900 focus:border-blue-600 focus:bg-white focus:outline-none"
           >
             {selectedGameMode === 'quiz' && (
-              <option value="all">Wielki Quiz — wszystkie 18 tematów (10 pytań)</option>
+              <option value="all">
+                Wielki Quiz — wszystkie {CATECHISM_TOPICS.length} tematów (10 pytań)
+              </option>
             )}
             {CATECHISM_TOPICS.map((topic) => (
               <option key={topic.id} value={topic.id}>

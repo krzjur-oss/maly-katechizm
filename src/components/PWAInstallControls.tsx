@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download, Share, Smartphone, WifiOff, X } from 'lucide-react';
+import { CATECHISM_TOPICS } from '../data/catechismData';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton() {
@@ -110,7 +111,7 @@ export function OfflineBanner() {
     >
       <WifiOff className="h-4 w-4 text-amber-700 shrink-0" aria-hidden="true" />
       <span>
-        Tryb offline — wszystkie 18 modlitw, podświetlanie tekstu, gry i quizy działają bez dostępu do internetu.
+        Tryb offline — wszystkie {CATECHISM_TOPICS.length} modlitw i prawd, podświetlanie tekstu, gry i quizy działają bez dostępu do internetu.
       </span>
     </div>
   );

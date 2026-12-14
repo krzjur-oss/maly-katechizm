@@ -29,7 +29,7 @@ export default defineConfig(() => {
           name: 'Mały Katechizm',
           short_name: 'Katechizm',
           description:
-            'Interaktywna aplikacja mobilna do nauki 18 modlitw i prawd katechetycznych offline z podświetlaniem tekstu, grami i quizami.',
+            'Interaktywna aplikacja mobilna do nauki 23 modlitw i prawd katechetycznych offline z podświetlaniem tekstu, grami i quizami.',
           lang: 'pl',
           theme_color: '#1D4ED8',
           background_color: '#FAF9F6',

@@ -42,6 +42,11 @@ export function TopicsCatalog({
       (t) => !progress[t.id]?.masteredByChild && !progress[t.id]?.verifiedByParent
     ) ?? CATECHISM_TOPICS[0];
 
+  const totalTopics = CATECHISM_TOPICS.length;
+  const prayersCount = CATECHISM_TOPICS.filter((t) => t.category === 'modlitwy').length;
+  const actsCount = CATECHISM_TOPICS.filter((t) => t.category === 'akty').length;
+  const truthsCount = CATECHISM_TOPICS.filter((t) => t.category === 'prawdy').length;
+
   return (
     <div className="space-y-8 pb-24 lg:pb-10">
       {/* Hero Banner Split (Balanced 2-col on Desktop, Clean Stacked on Mobile) */}
@@ -50,7 +55,7 @@ export function TopicsCatalog({
           <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7 space-y-6">
             <div className="space-y-3">
               <p className="text-xs font-medium text-stone-500">
-                18 modlitw i prawd katechetycznych · Nauka z podświetlaniem
+                {totalTopics} modlitw i prawd katechetycznych · Nauka z podświetlaniem
               </p>
               <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 leading-[1.15]">
                 Ucz się modlitw krok po kroku razem z rodzicami
@@ -86,7 +91,7 @@ export function TopicsCatalog({
 
             <div className="flex flex-wrap items-center gap-4 border-t border-stone-100 pt-4 text-xs text-stone-500">
               <span className="tabular-nums font-medium text-stone-700">
-                Opanowane: {masteredCount} z 18 tematów
+                Opanowane: {masteredCount} z {totalTopics} tematów
               </span>
               <span aria-hidden="true">·</span>
               <span>4 tryby gier i ćwiczeń</span>
@@ -117,16 +122,16 @@ export function TopicsCatalog({
       </section>
 
       {/* Filter & Search Bar */}
-      <section aria-label="Lista 18 tematów do nauki" className="space-y-5">
+      <section aria-label={`Lista ${totalTopics} tematów do nauki`} className="space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {/* Category Segmented Tabs */}
           <div className="flex flex-wrap items-center gap-1 rounded-xl bg-stone-100 p-1">
             {(
               [
-                { id: 'all', label: 'Wszystkie (18)' },
-                { id: 'modlitwy', label: 'Modlitwy (7)' },
-                { id: 'akty', label: 'Akty cnót (4)' },
-                { id: 'prawdy', label: 'Przykazania i prawdy (7)' },
+                { id: 'all', label: `Wszystkie (${totalTopics})` },
+                { id: 'modlitwy', label: `Modlitwy (${prayersCount})` },
+                { id: 'akty', label: `Akty cnót (${actsCount})` },
+                { id: 'prawdy', label: `Przykazania i prawdy (${truthsCount})` },
               ] as const
             ).map((tab) => (
               <button
