@@ -1,5 +1,5 @@
 import { BookOpen, CheckSquare, HelpCircle, Layers, Link2 } from 'lucide-react';
-import { CATECHISM_TOPICS } from '../data/catechismData';
+import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS } from '../data/catechismData';
 import { GameMode } from '../types/catechism';
 import { FillBlanksGame } from './games/FillBlanksGame';
 import { MatchPairsGame } from './games/MatchPairsGame';
@@ -100,7 +100,7 @@ export function GamesHub({
           >
             {selectedGameMode === 'quiz' && (
               <option value="all">
-                Wielki Quiz — wszystkie {CATECHISM_TOPICS.length} tematów (10 pytań)
+                Wielki Quiz — losowanie z {ALL_QUIZ_QUESTIONS.length} pytań
               </option>
             )}
             {CATECHISM_TOPICS.map((topic) => (

@@ -1,5 +1,12 @@
-import { useMemo, useState } from 'react';
-import { CheckCircle2, RotateCcw, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  Shuffle,
+  Sparkles,
+} from 'lucide-react';
 import { MATCH_PAIR_SETS, MatchPairItem } from '../../data/catechismData';
 
 interface MatchPairsGameProps {
@@ -28,8 +35,27 @@ export function MatchPairsGame({ onWin }: MatchPairsGameProps) {
   const [wrongPair, setWrongPair] = useState<{ left: string; right: string } | null>(null);
   const [wonSet, setWonSet] = useState(false);
 
+  const wrongTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (wrongTimerRef.current !== null) {
+        window.clearTimeout(wrongTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearWrongTimer = () => {
+    if (wrongTimerRef.current !== null) {
+      window.clearTimeout(wrongTimerRef.current);
+      wrongTimerRef.current = null;
+    }
+  };
+
   const handleSelectSet = (idx: number) => {
-    setSetIndex(idx);
+    clearWrongTimer();
+    const safeIdx = ((idx % MATCH_PAIR_SETS.length) + MATCH_PAIR_SETS.length) % MATCH_PAIR_SETS.length;
+    setSetIndex(safeIdx);
     setSelectedLeft(null);
     setMatchedIds([]);
     setWrongPair(null);
@@ -37,10 +63,23 @@ export function MatchPairsGame({ onWin }: MatchPairsGameProps) {
     setSeed((s) => s + 1);
   };
 
+  const handleRandomSet = () => {
+    if (MATCH_PAIR_SETS.length <= 1) {
+      handleSelectSet(0);
+      return;
+    }
+    let nextIdx = setIndex;
+    while (nextIdx === setIndex) {
+      nextIdx = Math.floor(Math.random() * MATCH_PAIR_SETS.length);
+    }
+    handleSelectSet(nextIdx);
+  };
+
   const handleTapRight = (rightItem: MatchPairItem) => {
     if (!selectedLeft || matchedIds.includes(rightItem.id)) return;
 
     if (selectedLeft === rightItem.id) {
+      clearWrongTimer();
       const nextMatched = [...matchedIds, rightItem.id];
       setMatchedIds(nextMatched);
       setSelectedLeft(null);
@@ -52,38 +91,74 @@ export function MatchPairsGame({ onWin }: MatchPairsGameProps) {
         topics.forEach((id) => onWin(id));
       }
     } else {
+      clearWrongTimer();
       setWrongPair({ left: selectedLeft, right: rightItem.id });
-      window.setTimeout(() => {
+      wrongTimerRef.current = window.setTimeout(() => {
         setWrongPair(null);
+        wrongTimerRef.current = null;
       }, 650);
     }
   };
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-xs font-medium text-stone-500">Gra: Dopasuj pary</p>
-        <h2 className="font-display text-xl sm:text-2xl font-semibold text-stone-900">
-          {currentSet.title}
-        </h2>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-stone-500 tabular-nums">
+            Gra: Dopasuj pary · Zestaw {setIndex + 1} z {MATCH_PAIR_SETS.length}
+          </p>
+          <h2 className="font-display text-xl sm:text-2xl font-semibold text-stone-900">
+            {currentSet.title}
+          </h2>
+        </div>
       </div>
 
-      {/* Set Selector */}
-      <div className="flex flex-wrap gap-2">
-        {MATCH_PAIR_SETS.map((set, idx) => (
+      {/* Set Selector (scales cleanly for many sets) */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 rounded-2xl border border-stone-200 bg-white p-3.5">
+        <label htmlFor="match-set-select" className="sr-only">
+          Wybierz zestaw par
+        </label>
+        <select
+          id="match-set-select"
+          value={setIndex}
+          onChange={(e) => handleSelectSet(Number(e.target.value))}
+          className="min-h-[44px] flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2 text-sm font-medium text-stone-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+        >
+          {MATCH_PAIR_SETS.map((set, idx) => (
+            <option key={set.id} value={idx}>
+              {idx + 1}. {set.title}
+            </option>
+          ))}
+        </select>
+
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            key={set.id}
             type="button"
-            onClick={() => handleSelectSet(idx)}
-            className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-              idx === setIndex
-                ? 'bg-blue-700 text-white'
-                : 'border border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-            }`}
+            onClick={() => handleSelectSet(setIndex - 1)}
+            aria-label="Poprzedni zestaw"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
           >
-            Zestaw {idx + 1}
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-        ))}
+
+          <button
+            type="button"
+            onClick={handleRandomSet}
+            className="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 whitespace-nowrap shrink-0"
+          >
+            <Shuffle className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+            <span>Losowy zestaw</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectSet(setIndex + 1)}
+            aria-label="Następny zestaw"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <p className="text-sm text-stone-600">
@@ -104,6 +179,7 @@ export function MatchPairsGame({ onWin }: MatchPairsGameProps) {
                 type="button"
                 disabled={isMatched}
                 onClick={() => {
+                  clearWrongTimer();
                   setWrongPair(null);
                   setSelectedLeft(item.id);
                 }}
@@ -168,13 +244,23 @@ export function MatchPairsGame({ onWin }: MatchPairsGameProps) {
               Świetnie! Wszystkie pary w tym zestawie zostały połączone.
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => handleSelectSet((setIndex + 1) % MATCH_PAIR_SETS.length)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            <span>Następny zestaw</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRandomSet}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 whitespace-nowrap shrink-0"
+            >
+              <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Losowy</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectSet(setIndex + 1)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 whitespace-nowrap shrink-0"
+            >
+              <span>Następny zestaw</span>
+            </button>
+          </div>
         </div>
       )}
 

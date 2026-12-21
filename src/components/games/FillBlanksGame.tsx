@@ -8,6 +8,20 @@ interface FillBlanksGameProps {
   onOpenStudy: (topicId: string) => void;
 }
 
+type BlankDensity = 'easy' | 'standard' | 'hard';
+
+const POLISH_STOP_WORDS = new Set([
+  'oraz', 'albo', 'który', 'która', 'które', 'któryś', 'przez', 'przed', 'przede',
+  'mnie', 'tobie', 'jego', 'nasz', 'nasza', 'nasze', 'naszym', 'naszego', 'naszych',
+  'naszymi', 'swoim', 'swojego', 'swojej', 'swojemu', 'swoją', 'twoja', 'twoje',
+  'twojego', 'twoją', 'swego', 'swój', 'wszystko', 'wszystkich', 'wszystkimi',
+  'wszystkie', 'wszystkiego', 'jako', 'jednak', 'będzie', 'była', 'jest', 'twego',
+  'twej', 'tego', 'tych', 'także', 'przeto', 'choć', 'tylko', 'sobie', 'sobą',
+  'nami', 'wami', 'nimi', 'niego', 'nich', 'również', 'stamtąd', 'ponieważ',
+  'według', 'między', 'przeciw', 'którzy', 'którego', 'którą', 'sądzę', 'bardzo',
+  'zawsze', 'teraz', 'więc', 'bądź', 'daj', 'abyś', 'ciebie', 'cóż',
+]);
+
 interface Token {
   id: string;
   raw: string;
@@ -26,41 +40,44 @@ function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
-function buildBlankExercise(topic: CatechismTopic) {
+function computeTargetBlanks(
+  topic: CatechismTopic,
+  totalWords: number,
+  density: BlankDensity
+): number {
+  const kwCount = topic.keyWordsForBlanks.length;
+
+  if (density === 'easy') {
+    return Math.min(6, Math.max(3, Math.round(totalWords * 0.25)));
+  }
+
+  if (density === 'hard') {
+    const proportional = Math.round(totalWords * 0.42);
+    return Math.min(24, Math.max(kwCount, proportional, topic.isOrderedList ? kwCount : 4));
+  }
+
+  // standard (default): more blanks wherever the text allows it
+  const proportional = topic.isOrderedList
+    ? Math.round(totalWords * 0.32)
+    : Math.round(totalWords * 0.3);
+  return Math.min(18, Math.max(kwCount, proportional, 3));
+}
+
+function buildBlankExercise(topic: CatechismTopic, density: BlankDensity) {
   const targetKeywords = new Set(topic.keyWordsForBlanks.map((w) => w.toLowerCase()));
   const usedBlankWords = new Set<string>();
-  const maxBlanks = Math.min(6, Math.max(3, topic.keyWordsForBlanks.length));
 
   const lines: { segmentId: string; label?: string; tokens: Token[] }[] = [];
-  const answers: string[] = [];
+  let totalWords = 0;
 
   topic.segments.forEach((seg, sIdx) => {
     const words = seg.text.split(/\s+/).filter(Boolean);
+    totalWords += words.length;
+
     const tokens: Token[] = words.map((raw, wIdx) => {
       const match = raw.match(/^([A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+)(.*)$/);
       const cleanWord = match ? match[1] : raw;
       const trailingPunct = match ? match[2] : '';
-      const lower = cleanWord.toLowerCase();
-
-      const shouldBlank =
-        answers.length < maxBlanks &&
-        targetKeywords.has(lower) &&
-        !usedBlankWords.has(lower);
-
-      if (shouldBlank) {
-        usedBlankWords.add(lower);
-        const blankIndex = answers.length;
-        answers.push(cleanWord);
-        return {
-          id: `${sIdx}-${wIdx}`,
-          raw,
-          cleanWord,
-          trailingPunct,
-          isBlank: true,
-          blankIndex,
-        };
-      }
-
       return {
         id: `${sIdx}-${wIdx}`,
         raw,
@@ -73,18 +90,104 @@ function buildBlankExercise(topic: CatechismTopic) {
     lines.push({ segmentId: seg.id, label: seg.label, tokens });
   });
 
-  // Fallback if fewer than 2 blanks matched
-  if (answers.length < 2) {
+  const maxBlanks = computeTargetBlanks(topic, totalWords, density);
+
+  // Collect matching keyword token candidates
+  const keywordCandidates: Token[] = [];
+  const seenKw = new Set<string>();
+  lines.forEach((line) => {
+    line.tokens.forEach((tok) => {
+      const lower = tok.cleanWord.toLowerCase();
+      if (targetKeywords.has(lower) && !seenKw.has(lower) && /^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+$/.test(tok.cleanWord)) {
+        seenKw.add(lower);
+        keywordCandidates.push(tok);
+      }
+    });
+  });
+
+  // In easy mode, shuffle keyword candidates so new rounds vary.
+  // In standard/hard mode, pick all available keywords first (up to maxBlanks).
+  const orderedKeywords =
+    density === 'easy' && keywordCandidates.length > maxBlanks
+      ? shuffleArray(keywordCandidates)
+      : keywordCandidates;
+
+  const selectedTokens = new Set<Token>();
+
+  for (const tok of orderedKeywords) {
+    if (selectedTokens.size >= maxBlanks) break;
+    const lower = tok.cleanWord.toLowerCase();
+    if (!usedBlankWords.has(lower)) {
+      usedBlankWords.add(lower);
+      selectedTokens.add(tok);
+    }
+  }
+
+  // Supplement with additional meaningful words when the text allows more blanks
+  if (selectedTokens.size < maxBlanks) {
+    const extraNonAdjacent: Token[] = [];
+    const extraAny: Token[] = [];
+
+    lines.forEach((line) => {
+      line.tokens.forEach((tok, idx) => {
+        if (selectedTokens.has(tok)) return;
+        const lower = tok.cleanWord.toLowerCase();
+        if (
+          tok.cleanWord.length < 4 ||
+          !/^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+$/.test(tok.cleanWord) ||
+          usedBlankWords.has(lower) ||
+          POLISH_STOP_WORDS.has(lower)
+        ) {
+          return;
+        }
+        const prevSelected = idx > 0 && selectedTokens.has(line.tokens[idx - 1]);
+        const nextSelected = idx < line.tokens.length - 1 && selectedTokens.has(line.tokens[idx + 1]);
+        if (!prevSelected && !nextSelected) {
+          extraNonAdjacent.push(tok);
+        } else {
+          extraAny.push(tok);
+        }
+      });
+    });
+
+    const candidates = [
+      ...shuffleArray(extraNonAdjacent),
+      ...shuffleArray(extraAny),
+    ];
+
+    for (const tok of candidates) {
+      if (selectedTokens.size >= maxBlanks) break;
+      const lower = tok.cleanWord.toLowerCase();
+      if (!usedBlankWords.has(lower)) {
+        // Keep short lines from becoming completely empty in standard mode
+        usedBlankWords.add(lower);
+        selectedTokens.add(tok);
+      }
+    }
+  }
+
+  // Fallback for ultra-short edge cases if still fewer than 2 blanks
+  if (selectedTokens.size < 2) {
     lines.forEach((line) => {
       line.tokens.forEach((tok) => {
-        if (!tok.isBlank && tok.cleanWord.length >= 4 && answers.length < 4) {
-          tok.isBlank = true;
-          tok.blankIndex = answers.length;
-          answers.push(tok.cleanWord);
+        if (!selectedTokens.has(tok) && tok.cleanWord.length >= 3 && selectedTokens.size < 3) {
+          selectedTokens.add(tok);
         }
       });
     });
   }
+
+  // Assign blankIndex in natural reading order
+  const answers: string[] = [];
+  lines.forEach((line) => {
+    line.tokens.forEach((tok) => {
+      if (selectedTokens.has(tok)) {
+        tok.isBlank = true;
+        tok.blankIndex = answers.length;
+        answers.push(tok.cleanWord);
+      }
+    });
+  });
 
   const bank = shuffleArray(
     answers.map((word, idx) => ({ id: `bank-${idx}-${word}`, word }))
@@ -95,7 +198,11 @@ function buildBlankExercise(topic: CatechismTopic) {
 
 export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProps) {
   const [roundSeed, setRoundSeed] = useState(0);
-  const exercise = useMemo(() => buildBlankExercise(topic), [topic, roundSeed]);
+  const [density, setDensity] = useState<BlankDensity>('standard');
+  const exercise = useMemo(
+    () => buildBlankExercise(topic, density),
+    [topic, density, roundSeed]
+  );
 
   const [filled, setFilled] = useState<Record<number, { bankId: string; word: string }>>({});
   const [selectedBlank, setSelectedBlank] = useState<number>(0);
@@ -109,6 +216,15 @@ export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProp
     setChecked(false);
     setWonRecorded(false);
     if (newSeed) setRoundSeed((s) => s + 1);
+  };
+
+  const handleChangeDensity = (nextDensity: BlankDensity) => {
+    if (nextDensity === density) return;
+    setDensity(nextDensity);
+    setFilled({});
+    setSelectedBlank(0);
+    setChecked(false);
+    setWonRecorded(false);
   };
 
   const usedBankIds = new Set(Object.values(filled).map((f) => f.bankId));
@@ -147,6 +263,7 @@ export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProp
     setSelectedBlank(blankIndex);
   };
 
+  const filledCount = Object.keys(filled).length;
   const allFilled = exercise.answers.every((_, idx) => filled[idx] !== undefined);
   const correctCount = exercise.answers.filter(
     (ans, idx) => filled[idx]?.word.toLowerCase() === ans.toLowerCase()
@@ -180,6 +297,41 @@ export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProp
           <Eye className="h-4 w-4 text-blue-700" aria-hidden="true" />
           <span>{showTextPeek ? 'Ukryj podgląd tekstu' : 'Podgląd pełnego tekstu'}</span>
         </button>
+      </div>
+
+      {/* Blank Density Selector */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Liczba luk w tekście"
+          className="inline-flex rounded-xl bg-stone-100 p-1"
+        >
+          {(
+            [
+              { id: 'easy', label: 'Mniej luk' },
+              { id: 'standard', label: 'Standard' },
+              { id: 'hard', label: 'Dużo luk' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={density === item.id}
+              onClick={() => handleChangeDensity(item.id)}
+              className={`min-h-[38px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                density === item.id
+                  ? 'bg-white text-stone-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-xs font-medium tabular-nums text-stone-500">
+          Liczba luk w tej rundzie: {exercise.answers.length}
+        </span>
       </div>
 
       {/* Optional Text Peek Panel */}
@@ -254,7 +406,12 @@ export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProp
 
       {/* Word Bank */}
       <div className="rounded-3xl border border-stone-200 bg-stone-50 p-4 sm:p-5 space-y-3">
-        <p className="text-xs font-medium text-stone-600">Bank słów do wstawienia:</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-stone-600">
+          <span>Bank słów do wstawienia:</span>
+          <span className="tabular-nums text-stone-500">
+            Uzupełniono: {filledCount} / {exercise.answers.length}
+          </span>
+        </div>
         <div className="flex flex-wrap gap-2.5">
           {exercise.bank.map((item) => {
             const isUsed = usedBankIds.has(item.id);

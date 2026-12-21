@@ -779,7 +779,7 @@ export function StudyReader({
                 }}
                 className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-left text-sm font-medium text-stone-800 transition-colors hover:border-blue-300 hover:bg-blue-50/40"
               >
-                <span>Rozwiąż quiz ({topic.quizQuestions.length} pyt.)</span>
+                <span>Rozwiąż quiz (pula {topic.quizQuestions.length} pyt.)</span>
                 <ArrowRight className="h-4 w-4 text-stone-400" aria-hidden="true" />
               </button>
             </div>
