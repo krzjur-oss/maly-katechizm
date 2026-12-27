@@ -214,7 +214,10 @@ export function StudyReader({
     if (isPlaying && voiceEnabled) {
       const seg = topic.segments[activeSegmentIndex];
       if (seg) {
-        const prefix = seg.label && seg.label !== 'Wstęp' ? `${seg.label} ` : '';
+        const prefix =
+          seg.label && seg.label !== 'Wstęp' && seg.label !== 'K.' && seg.label !== 'W.'
+            ? `${seg.label} `
+            : '';
         speakSegment(`${prefix}${seg.text}`);
       }
     }
@@ -296,7 +299,10 @@ export function StudyReader({
     setActiveWordIndex(0);
     if (voiceEnabled && speechAvailable) {
       const seg = topic.segments[segIndex];
-      const prefix = seg.label && seg.label !== 'Wstęp' ? `${seg.label} ` : '';
+      const prefix =
+        seg.label && seg.label !== 'Wstęp' && seg.label !== 'K.' && seg.label !== 'W.'
+          ? `${seg.label} `
+          : '';
       speakSegment(`${prefix}${seg.text}`);
     }
     if (studyLoggedRef.current !== topic.id) {
