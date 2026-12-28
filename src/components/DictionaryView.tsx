@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Gamepad2, Search } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
 import { GameMode, TopicCategory } from '../types/catechism';
+import { normalizeSearchText } from '../utils/search';
+import { PWAInstallButton } from './PWAInstallControls';
 
 interface DictionaryViewProps {
   hiddenTopicIds: string[];
@@ -23,16 +25,16 @@ export function DictionaryView({
   const hiddenSet = useMemo(() => new Set(hiddenTopicIds), [hiddenTopicIds]);
 
   const filteredTopics = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(searchQuery.trim());
     return CATECHISM_TOPICS.filter((topic) => {
       const matchesCat = categoryFilter === 'all' || topic.category === categoryFilter;
       if (!matchesCat) return false;
       if (!q) return true;
       return (
-        topic.title.toLowerCase().includes(q) ||
-        topic.categoryLabel.toLowerCase().includes(q) ||
-        topic.summaryForChild.toLowerCase().includes(q) ||
-        topic.segments.some((s) => s.text.toLowerCase().includes(q))
+        normalizeSearchText(topic.title).includes(q) ||
+        normalizeSearchText(topic.categoryLabel).includes(q) ||
+        normalizeSearchText(topic.summaryForChild).includes(q) ||
+        topic.segments.some((s) => normalizeSearchText(s.text).includes(q))
       );
     });
   }, [categoryFilter, searchQuery]);
@@ -68,6 +70,8 @@ export function DictionaryView({
             Tutaj zawsze znajdziesz wszystkie modlitwy, akty cnót, przykazania i prawdy katechizmowe dodane w programie — niezależnie od wyboru tematów w zakładce Nauka.
           </p>
         </div>
+
+        <PWAInstallButton />
       </div>
 
       {/* Filters, Search & Quick Jump */}
@@ -195,7 +199,12 @@ export function DictionaryView({
                 {/* Full Verbatim Text */}
                 <div className="space-y-1.5 font-serif text-base sm:text-lg leading-relaxed text-stone-900">
                   {topic.segments.map((seg) => (
-                    <p key={seg.id} className="flex items-baseline gap-2.5">
+                    <p
+                      key={seg.id}
+                      className={`flex items-baseline gap-2.5 ${
+                        seg.isRubric ? 'italic text-stone-500' : ''
+                      }`}
+                    >
                       {seg.label && (
                         <span className="shrink-0 font-sans text-sm font-semibold tabular-nums text-stone-400">
                           {seg.label}

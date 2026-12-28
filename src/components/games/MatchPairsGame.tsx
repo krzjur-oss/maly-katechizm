@@ -10,7 +10,7 @@ import {
 import { MATCH_PAIR_SETS, MatchPairItem } from '../../data/catechismData';
 
 interface MatchPairsGameProps {
-  onWin: (topicId: string) => void;
+  onWinSet: (topicIds: string[]) => void;
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -22,7 +22,7 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-export function MatchPairsGame({ onWin }: MatchPairsGameProps) {
+export function MatchPairsGame({ onWinSet }: MatchPairsGameProps) {
   const [setIndex, setSetIndex] = useState(0);
   const currentSet = MATCH_PAIR_SETS[setIndex];
 
@@ -87,8 +87,8 @@ export function MatchPairsGame({ onWin }: MatchPairsGameProps) {
 
       if (nextMatched.length === currentSet.pairs.length && !wonSet) {
         setWonSet(true);
-        const topics = new Set(currentSet.pairs.map((p) => p.topicId));
-        topics.forEach((id) => onWin(id));
+        const topics = Array.from(new Set(currentSet.pairs.map((p) => p.topicId)));
+        onWinSet(topics);
       }
     } else {
       clearWrongTimer();

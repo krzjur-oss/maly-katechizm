@@ -2,5 +2,5 @@
   "name": "Mały Katechizm",
   "description": "Interaktywna aplikacja mobilna do nauki 28 modlitw i prawd katechetycznych z trybem podświetlania tekstu, słownikiem, grami i quizami dla dzieci.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

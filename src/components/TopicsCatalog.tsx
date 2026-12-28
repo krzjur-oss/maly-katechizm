@@ -8,11 +8,12 @@ import {
   Search,
   ShieldCheck,
 } from 'lucide-react';
-import heroBookImg from '../assets/images/hero_catechism_book_1796664351627.jpg';
-import doveBadgeImg from '../assets/images/badge_prayers_dove_1796664351080.jpg';
-import lanternBadgeImg from '../assets/images/badge_truths_lantern_1796664351642.jpg';
+import heroBookImg from '../assets/images/hero_catechism_book_1796664351627.webp';
+import doveBadgeImg from '../assets/images/badge_prayers_dove_1796664351080.webp';
+import lanternBadgeImg from '../assets/images/badge_truths_lantern_1796664351642.webp';
 import { CATECHISM_TOPICS } from '../data/catechismData';
 import { CatechismTopic, GameMode, ProgressMap, TopicCategory } from '../types/catechism';
+import { normalizeSearchText } from '../utils/search';
 import { PWAInstallButton } from './PWAInstallControls';
 
 interface TopicsCatalogProps {
@@ -40,11 +41,11 @@ export function TopicsCatalog({
 
   const filteredTopics = selectedTopics.filter((topic) => {
     const matchesCat = categoryFilter === 'all' || topic.category === categoryFilter;
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(searchQuery.trim());
     const matchesSearch =
       !q ||
-      topic.title.toLowerCase().includes(q) ||
-      topic.segments.some((s) => s.text.toLowerCase().includes(q));
+      normalizeSearchText(topic.title).includes(q) ||
+      topic.segments.some((s) => normalizeSearchText(s.text).includes(q));
     return matchesCat && matchesSearch;
   });
 

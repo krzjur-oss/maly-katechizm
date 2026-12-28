@@ -5,16 +5,21 @@ import { GamesHub } from './components/GamesHub';
 import { OfflineBanner } from './components/PWAInstallControls';
 import { ProgressAndParentView } from './components/ProgressAndParentView';
 import { StudyReader } from './components/StudyReader';
+import { SWUpdateBanner } from './components/SWUpdateBanner';
 import { TopicsCatalog } from './components/TopicsCatalog';
 import { CATECHISM_TOPICS } from './data/catechismData';
 import { useProgress } from './hooks/useProgress';
-import { ActiveTab, GameMode } from './types/catechism';
+import { ActiveTab, FontScale, GameMode, MaskMode, PaceSpeed } from './types/catechism';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('nauka');
   const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
   const [selectedGameMode, setSelectedGameMode] = useState<GameMode>('luki');
   const [selectedGameTopicId, setSelectedGameTopicId] = useState<string>(CATECHISM_TOPICS[0].id);
+  const [maskMode, setMaskMode] = useState<MaskMode>('full');
+  const [fontScale, setFontScale] = useState<FontScale>('md');
+  const [pace, setPace] = useState<PaceSpeed>('normal');
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(false);
 
   const {
     progress,
@@ -23,6 +28,7 @@ export default function App() {
     getTopicProgress,
     recordStudy,
     recordGameWin,
+    recordMatchPairsWin,
     recordQuizScore,
     toggleMasteredByChild,
     toggleVerifiedByParent,
@@ -169,8 +175,17 @@ export default function App() {
         <OfflineBanner />
         {activeTab === 'nauka' && activeTopic && (
           <StudyReader
+            key={activeTopic.id}
             topic={activeTopic}
             topicProgress={getTopicProgress(activeTopic.id)}
+            maskMode={maskMode}
+            onChangeMaskMode={setMaskMode}
+            fontScale={fontScale}
+            onChangeFontScale={setFontScale}
+            pace={pace}
+            onChangePace={setPace}
+            voiceEnabled={voiceEnabled}
+            onChangeVoiceEnabled={setVoiceEnabled}
             onBack={() => setActiveTopicId(null)}
             onSelectTopic={handleOpenStudy}
             onRecordStudy={recordStudy}
@@ -211,6 +226,7 @@ export default function App() {
             onChangeGameMode={setSelectedGameMode}
             onChangeTopicId={setSelectedGameTopicId}
             onWinGame={recordGameWin}
+            onWinMatchSet={recordMatchPairsWin}
             onFinishQuiz={recordQuizScore}
             onOpenStudy={handleOpenStudy}
           />
@@ -271,6 +287,8 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      <SWUpdateBanner />
     </div>
   );
 }

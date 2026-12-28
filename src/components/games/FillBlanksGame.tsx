@@ -67,10 +67,27 @@ function buildBlankExercise(topic: CatechismTopic, density: BlankDensity) {
   const targetKeywords = new Set(topic.keyWordsForBlanks.map((w) => w.toLowerCase()));
   const usedBlankWords = new Set<string>();
 
-  const lines: { segmentId: string; label?: string; tokens: Token[] }[] = [];
+  const lines: {
+    segmentId: string;
+    label?: string;
+    isRubric?: boolean;
+    rawText?: string;
+    tokens: Token[];
+  }[] = [];
   let totalWords = 0;
 
   topic.segments.forEach((seg, sIdx) => {
+    if (seg.isRubric) {
+      lines.push({
+        segmentId: seg.id,
+        label: seg.label,
+        isRubric: true,
+        rawText: seg.text,
+        tokens: [],
+      });
+      return;
+    }
+
     const words = seg.text.split(/\s+/).filter(Boolean);
     totalWords += words.length;
 
@@ -96,6 +113,7 @@ function buildBlankExercise(topic: CatechismTopic, density: BlankDensity) {
   const keywordCandidates: Token[] = [];
   const seenKw = new Set<string>();
   lines.forEach((line) => {
+    if (line.isRubric) return;
     line.tokens.forEach((tok) => {
       const lower = tok.cleanWord.toLowerCase();
       if (targetKeywords.has(lower) && !seenKw.has(lower) && /^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+$/.test(tok.cleanWord)) {
@@ -129,6 +147,7 @@ function buildBlankExercise(topic: CatechismTopic, density: BlankDensity) {
     const extraAny: Token[] = [];
 
     lines.forEach((line) => {
+      if (line.isRubric) return;
       line.tokens.forEach((tok, idx) => {
         if (selectedTokens.has(tok)) return;
         const lower = tok.cleanWord.toLowerCase();
@@ -169,6 +188,7 @@ function buildBlankExercise(topic: CatechismTopic, density: BlankDensity) {
   // Fallback for ultra-short edge cases if still fewer than 2 blanks
   if (selectedTokens.size < 2) {
     lines.forEach((line) => {
+      if (line.isRubric) return;
       line.tokens.forEach((tok) => {
         if (!selectedTokens.has(tok) && tok.cleanWord.length >= 3 && selectedTokens.size < 3) {
           selectedTokens.add(tok);
@@ -339,7 +359,12 @@ export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProp
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-stone-800 space-y-1.5">
           <p className="font-semibold text-amber-950">Ściąga — pełny tekst do przypomnienia:</p>
           {topic.segments.map((seg) => (
-            <p key={seg.id} className="font-serif leading-relaxed">
+            <p
+              key={seg.id}
+              className={`font-serif leading-relaxed ${
+                seg.isRubric ? 'italic text-stone-500' : ''
+              }`}
+            >
               {seg.label ? `${seg.label} ` : ''}
               {seg.text}
             </p>
@@ -354,7 +379,20 @@ export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProp
         </p>
 
         <div className="space-y-2.5 pt-1">
-          {exercise.lines.map((line) => (
+          {exercise.lines.map((line) =>
+            line.isRubric ? (
+              <div
+                key={line.segmentId}
+                className="flex items-baseline gap-2.5 text-lg sm:text-xl leading-[1.8] font-serif"
+              >
+                {line.label && (
+                  <span className="shrink-0 font-sans text-sm font-semibold tabular-nums text-stone-400">
+                    {line.label}
+                  </span>
+                )}
+                <p className="italic text-stone-500">{line.rawText}</p>
+              </div>
+            ) : (
             <div key={line.segmentId} className="flex items-baseline gap-2.5 text-lg sm:text-xl leading-[1.8] font-serif">
               {line.label && (
                 <span className="shrink-0 font-sans text-sm font-semibold tabular-nums text-stone-400">
@@ -400,7 +438,8 @@ export function FillBlanksGame({ topic, onWin, onOpenStudy }: FillBlanksGameProp
                 })}
               </p>
             </div>
-          ))}
+            )
+          )}
         </div>
       </div>
 

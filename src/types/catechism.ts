@@ -4,7 +4,12 @@ export interface TextSegment {
   id: string;
   label?: string;
   text: string;
+  isRubric?: boolean;
 }
+
+export type MaskMode = 'full' | 'every4' | 'every2' | 'initials';
+export type FontScale = 'sm' | 'md' | 'lg';
+export type PaceSpeed = 'slow' | 'normal' | 'fast';
 
 export interface QuizQuestion {
   id: string;

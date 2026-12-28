@@ -148,6 +148,9 @@ export function QuizGame({ topicId, onFinishQuiz, onOpenStudy }: QuizGameProps) 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [score, setScore] = useState(0);
+  const [topicStats, setTopicStats] = useState<
+    Record<string, { correct: number; total: number }>
+  >({});
   const [finished, setFinished] = useState(false);
 
   const startNewRound = (nextSize: number) => {
@@ -157,6 +160,7 @@ export function QuizGame({ topicId, onFinishQuiz, onOpenStudy }: QuizGameProps) 
     setCurrentIdx(0);
     setSelectedOption(null);
     setScore(0);
+    setTopicStats({});
     setFinished(false);
   };
 
@@ -168,9 +172,21 @@ export function QuizGame({ topicId, onFinishQuiz, onOpenStudy }: QuizGameProps) 
   const handleSelectOption = (optionIdx: number) => {
     if (selectedOption !== null) return;
     setSelectedOption(optionIdx);
-    if (optionIdx === currentQuestion.correctIndex) {
+    const isCorrect = optionIdx === currentQuestion.correctIndex;
+    if (isCorrect) {
       setScore((s) => s + 1);
     }
+    setTopicStats((prev) => {
+      const tId = currentQuestion.topicId;
+      const current = prev[tId] ?? { correct: 0, total: 0 };
+      return {
+        ...prev,
+        [tId]: {
+          correct: current.correct + (isCorrect ? 1 : 0),
+          total: current.total + 1,
+        },
+      };
+    });
   };
 
   const handleNext = () => {
@@ -183,8 +199,11 @@ export function QuizGame({ topicId, onFinishQuiz, onOpenStudy }: QuizGameProps) 
       if (topicId !== 'all') {
         onFinishQuiz(topicId, percent);
       } else {
-        const seenTopics = new Set(questions.map((q) => q.topicId));
-        seenTopics.forEach((id) => onFinishQuiz(id, percent));
+        Object.entries(topicStats).forEach(([id, stats]) => {
+          if (stats.total >= 3) {
+            onFinishQuiz(id, Math.round((stats.correct / stats.total) * 100));
+          }
+        });
       }
     }
   };

@@ -15,15 +15,26 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
-import { CatechismTopic, GameMode, TopicProgress } from '../types/catechism';
-
-type MaskMode = 'full' | 'every4' | 'every2' | 'initials';
-type FontScale = 'sm' | 'md' | 'lg';
-type PaceSpeed = 'slow' | 'normal' | 'fast';
+import {
+  CatechismTopic,
+  FontScale,
+  GameMode,
+  MaskMode,
+  PaceSpeed,
+  TopicProgress,
+} from '../types/catechism';
 
 interface StudyReaderProps {
   topic: CatechismTopic;
   topicProgress: TopicProgress;
+  maskMode: MaskMode;
+  onChangeMaskMode: (mode: MaskMode) => void;
+  fontScale: FontScale;
+  onChangeFontScale: (scale: FontScale) => void;
+  pace: PaceSpeed;
+  onChangePace: (pace: PaceSpeed) => void;
+  voiceEnabled: boolean;
+  onChangeVoiceEnabled: (enabled: boolean) => void;
   onBack: () => void;
   onSelectTopic: (topicId: string) => void;
   onRecordStudy: (topicId: string) => void;
@@ -77,6 +88,14 @@ function maskWord(word: string, mode: MaskMode): string {
 export function StudyReader({
   topic,
   topicProgress,
+  maskMode,
+  onChangeMaskMode,
+  fontScale,
+  onChangeFontScale,
+  pace,
+  onChangePace,
+  voiceEnabled,
+  onChangeVoiceEnabled,
   onBack,
   onSelectTopic,
   onRecordStudy,
@@ -85,14 +104,20 @@ export function StudyReader({
   prevTopic,
   nextTopic,
 }: StudyReaderProps) {
+  const playableIndices = useMemo(
+    () =>
+      topic.segments
+        .map((seg, idx) => (seg.isRubric ? -1 : idx))
+        .filter((idx) => idx >= 0),
+    [topic.segments]
+  );
+  const firstPlayableIndex = playableIndices[0] ?? 0;
+  const lastPlayableIndex = playableIndices[playableIndices.length - 1] ?? 0;
+
   const [isPlaying, setIsPlaying] = useState(false);
-  const [activeSegmentIndex, setActiveSegmentIndex] = useState<number>(0);
+  const [activeSegmentIndex, setActiveSegmentIndex] = useState<number>(firstPlayableIndex);
   const [activeWordIndex, setActiveWordIndex] = useState<number>(-1);
-  const [maskMode, setMaskMode] = useState<MaskMode>('full');
   const [revealedWords, setRevealedWords] = useState<Record<string, boolean>>({});
-  const [fontScale, setFontScale] = useState<FontScale>('md');
-  const [pace, setPace] = useState<PaceSpeed>('normal');
-  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(false);
 
   const studyLoggedRef = useRef<string | null>(null);
   const speechAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -121,9 +146,11 @@ export function StudyReader({
 
   const polishVoice = useMemo(() => pickPolishVoice(voices), [voices]);
 
-  // Tokenize each segment into words
+  // Tokenize each non-rubric segment into words (rubrics excluded from word counter & highlight)
   const segmentWords = useMemo(() => {
-    return topic.segments.map((seg) => seg.text.split(/\s+/).filter(Boolean));
+    return topic.segments.map((seg) =>
+      seg.isRubric ? [] : seg.text.split(/\s+/).filter(Boolean)
+    );
   }, [topic.segments]);
 
   const [speechPollTick, setSpeechPollTick] = useState(0);
@@ -143,15 +170,15 @@ export function StudyReader({
     }
   }, [speechAvailable]);
 
-  // Reset state whenever topic changes
+  // Reset transient playback state whenever topic changes
   useEffect(() => {
     stopSpeech();
     setIsPlaying(false);
-    setActiveSegmentIndex(0);
+    setActiveSegmentIndex(firstPlayableIndex);
     setActiveWordIndex(-1);
     setRevealedWords({});
     studyLoggedRef.current = null;
-  }, [topic.id, stopSpeech]);
+  }, [topic.id, firstPlayableIndex, stopSpeech]);
 
   useEffect(() => {
     return () => {
@@ -200,10 +227,12 @@ export function StudyReader({
       };
 
       activeUtteranceRef.current = utterance;
-      // Safety fallback in case browser TTS does not fire onend
+      // Safety fallback scaled to word count and speech rate in case browser TTS does not fire onend
+      const wordCount = segmentText.split(/\s+/).filter(Boolean).length;
+      const safetyTimeoutMs = Math.max(15000, (wordCount * 1000) / utterance.rate);
       speechSafetyTimerRef.current = window.setTimeout(() => {
         speechDoneRef.current = true;
-      }, 15000);
+      }, safetyTimeoutMs);
       window.speechSynthesis.speak(utterance);
     },
     [voiceEnabled, speechAvailable, pace, polishVoice]
@@ -213,7 +242,7 @@ export function StudyReader({
   useEffect(() => {
     if (isPlaying && voiceEnabled) {
       const seg = topic.segments[activeSegmentIndex];
-      if (seg) {
+      if (seg && !seg.isRubric) {
         const prefix =
           seg.label && seg.label !== 'Wstęp' && seg.label !== 'K.' && seg.label !== 'W.'
             ? `${seg.label} `
@@ -241,13 +270,17 @@ export function StudyReader({
         setActiveWordIndex((w) => w + 1);
       } else if (voiceEnabled && speechAvailable && !speechDoneRef.current) {
         setSpeechPollTick((t) => t + 1);
-      } else if (activeSegmentIndex + 1 < topic.segments.length) {
-        setActiveSegmentIndex((s) => s + 1);
-        setActiveWordIndex(0);
       } else {
-        setIsPlaying(false);
-        setActiveWordIndex(-1);
-        stopSpeech();
+        const nextPlayable = playableIndices.find((idx) => idx > activeSegmentIndex);
+        if (nextPlayable !== undefined) {
+          setActiveSegmentIndex(nextPlayable);
+          setActiveWordIndex(0);
+        } else {
+          setIsPlaying(false);
+          setActiveSegmentIndex(firstPlayableIndex);
+          setActiveWordIndex(-1);
+          stopSpeech();
+        }
       }
     }, activeWordIndex === -1 ? 180 : isAtEndOfSegment && voiceEnabled && !speechDoneRef.current ? 250 : intervalMs);
 
@@ -258,7 +291,8 @@ export function StudyReader({
     activeWordIndex,
     speechPollTick,
     segmentWords,
-    topic.segments.length,
+    playableIndices,
+    firstPlayableIndex,
     topic.id,
     pace,
     voiceEnabled,
@@ -272,6 +306,10 @@ export function StudyReader({
       setIsPlaying(false);
       stopSpeech();
     } else {
+      if (playableIndices.length === 0) return;
+      if (!playableIndices.includes(activeSegmentIndex)) {
+        setActiveSegmentIndex(firstPlayableIndex);
+      }
       if (activeWordIndex === -1) {
         setActiveWordIndex(0);
       }
@@ -282,23 +320,28 @@ export function StudyReader({
   const handleResetHighlight = () => {
     setIsPlaying(false);
     stopSpeech();
-    setActiveSegmentIndex(0);
+    setActiveSegmentIndex(firstPlayableIndex);
     setActiveWordIndex(-1);
   };
 
   const handleStepSegment = (delta: number) => {
+    if (playableIndices.length === 0) return;
     stopSpeech();
-    const nextIdx = Math.max(0, Math.min(topic.segments.length - 1, activeSegmentIndex + delta));
+    const currentPos = playableIndices.indexOf(activeSegmentIndex);
+    const safePos = currentPos >= 0 ? currentPos : 0;
+    const nextPos = Math.max(0, Math.min(playableIndices.length - 1, safePos + delta));
+    const nextIdx = playableIndices[nextPos] ?? firstPlayableIndex;
     setActiveSegmentIndex(nextIdx);
     setActiveWordIndex(0);
   };
 
   const handleTapSegment = (segIndex: number) => {
+    const seg = topic.segments[segIndex];
+    if (!seg || seg.isRubric) return;
     stopSpeech();
     setActiveSegmentIndex(segIndex);
     setActiveWordIndex(0);
     if (voiceEnabled && speechAvailable) {
-      const seg = topic.segments[segIndex];
       const prefix =
         seg.label && seg.label !== 'Wstęp' && seg.label !== 'K.' && seg.label !== 'W.'
           ? `${seg.label} `
@@ -379,8 +422,9 @@ export function StudyReader({
             <button
               type="button"
               onClick={() => onToggleMastered(topic.id)}
+              disabled={topicProgress.verifiedByParent}
               aria-pressed={isMastered}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-default ${
                 isMastered
                   ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                   : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
@@ -390,7 +434,13 @@ export function StudyReader({
                 className={`h-4 w-4 ${isMastered ? 'text-emerald-600' : 'text-stone-400'}`}
                 aria-hidden="true"
               />
-              <span>{isMastered ? 'Znam na pamięć' : 'Oznacz jako poznane'}</span>
+              <span>
+                {topicProgress.verifiedByParent
+                  ? 'Zaliczone z rodzicem'
+                  : isMastered
+                    ? 'Znam na pamięć'
+                    : 'Oznacz jako poznane'}
+              </span>
             </button>
           </div>
 
@@ -410,6 +460,23 @@ export function StudyReader({
           {/* Interactive Highlightable Prayer / Truth Text */}
           <div className="mt-6 space-y-2.5">
             {topic.segments.map((seg, segIdx) => {
+              if (seg.isRubric) {
+                return (
+                  <div key={seg.id} className="rounded-2xl px-4 py-2">
+                    <div className={`flex items-baseline gap-3 ${textSizeClass}`}>
+                      {seg.label && (
+                        <span className="shrink-0 font-semibold tabular-nums text-base sm:text-lg text-stone-400">
+                          {seg.label}
+                        </span>
+                      )}
+                      <p className="font-serif italic text-stone-500 leading-[1.65]">
+                        {seg.text}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
               const isSegActive = segIdx === activeSegmentIndex && activeWordIndex >= 0;
               const isSegCompleted =
                 activeWordIndex >= 0 && segIdx < activeSegmentIndex;
@@ -422,12 +489,17 @@ export function StudyReader({
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       handleTapSegment(segIdx);
                     }
                   }}
-                  aria-label={`Wers ${segIdx + 1}: ${seg.text}. Kliknij, aby podświetlić.`}
+                  aria-label={
+                    maskMode !== 'full'
+                      ? `Wers ${segIdx + 1}. Kliknij, aby podświetlić.`
+                      : `Wers ${segIdx + 1}: ${seg.text}. Kliknij, aby podświetlić.`
+                  }
                   className={`group cursor-pointer rounded-2xl px-4 py-3 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
                     isSegActive
                       ? 'bg-amber-50/90 ring-1 ring-amber-300'
@@ -464,6 +536,13 @@ export function StudyReader({
                           shouldMask && !isRevealed ? maskWord(word, maskMode) : word;
 
                         if (shouldMask) {
+                          const firstLetter = word.match(/^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/)?.[0];
+                          const wordAriaLabel = isRevealed
+                            ? `${word}. Kliknij, aby zakryć`
+                            : maskMode === 'initials' && firstLetter
+                              ? `Zakryte słowo na literę ${firstLetter}. Kliknij, aby odsłonić`
+                              : 'Zakryte słowo. Kliknij, aby odsłonić';
+
                           return (
                             <span key={wordKey}>
                               <button
@@ -472,6 +551,8 @@ export function StudyReader({
                                   e.stopPropagation();
                                   toggleWordReveal(wordKey);
                                 }}
+                                aria-pressed={isRevealed}
+                                aria-label={wordAriaLabel}
                                 title={
                                   isRevealed
                                     ? 'Kliknij, aby znów zakryć'
@@ -548,7 +629,7 @@ export function StudyReader({
               <button
                 type="button"
                 onClick={() => handleStepSegment(-1)}
-                disabled={activeSegmentIndex === 0}
+                disabled={playableIndices.length === 0 || activeSegmentIndex <= firstPlayableIndex}
                 aria-label="Poprzedni wers"
                 className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
               >
@@ -558,7 +639,7 @@ export function StudyReader({
               <button
                 type="button"
                 onClick={() => handleStepSegment(1)}
-                disabled={activeSegmentIndex >= topic.segments.length - 1}
+                disabled={playableIndices.length === 0 || activeSegmentIndex >= lastPlayableIndex}
                 aria-label="Następny wers"
                 className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
               >
@@ -581,7 +662,7 @@ export function StudyReader({
                   type="button"
                   onClick={() => {
                     const next = !voiceEnabled;
-                    setVoiceEnabled(next);
+                    onChangeVoiceEnabled(next);
                     if (!next) {
                       stopSpeech();
                     } else {
@@ -656,7 +737,7 @@ export function StudyReader({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      setMaskMode(item.id);
+                      onChangeMaskMode(item.id);
                       setRevealedWords({});
                     }}
                     className={`min-h-[40px] rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
@@ -687,7 +768,7 @@ export function StudyReader({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setPace(item.id)}
+                    onClick={() => onChangePace(item.id)}
                     className={`min-h-[40px] rounded-lg px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                       pace === item.id
                         ? 'bg-white text-stone-900 shadow-xs'
@@ -716,7 +797,7 @@ export function StudyReader({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setFontScale(item.id)}
+                    onClick={() => onChangeFontScale(item.id)}
                     className={`min-h-[40px] rounded-lg px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                       fontScale === item.id
                         ? 'bg-white text-stone-900 shadow-xs'
@@ -763,7 +844,7 @@ export function StudyReader({
                 <ArrowRight className="h-4 w-4 text-stone-400" aria-hidden="true" />
               </button>
 
-              {topic.segments.length >= 3 && (
+              {playableIndices.length >= 3 && (
                 <button
                   type="button"
                   onClick={() => {

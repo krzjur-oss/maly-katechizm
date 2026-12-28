@@ -4,6 +4,7 @@ import { ProgressMap, TopicProgress } from '../types/catechism';
 
 const STORAGE_KEY = 'maly-katechizm-progress-v1';
 const HIDDEN_TOPICS_KEY = 'maly-katechizm-hidden-topics-v1';
+const TOTAL_GAMES_WON_KEY = 'maly-katechizm-total-games-won-v1';
 
 const DEFAULT_TOPIC_PROGRESS: TopicProgress = {
   studiedCount: 0,
@@ -70,8 +71,31 @@ function loadInitialHiddenTopicIds(): string[] {
   }
 }
 
+function sumTopicGamesWon(map: ProgressMap): number {
+  return CATECHISM_TOPICS.reduce((sum, t) => sum + (map[t.id]?.gamesWon ?? 0), 0);
+}
+
+function loadInitialTotalGamesWon(initialProgress: ProgressMap): number {
+  try {
+    const raw = localStorage.getItem(TOTAL_GAMES_WON_KEY);
+    if (raw === null) {
+      return sumTopicGamesWon(initialProgress);
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0) {
+      return toSafeCount(parsed);
+    }
+    return sumTopicGamesWon(initialProgress);
+  } catch {
+    return sumTopicGamesWon(initialProgress);
+  }
+}
+
 export function useProgress() {
   const [progress, setProgress] = useState<ProgressMap>(loadInitialProgress);
+  const [totalGamesWon, setTotalGamesWon] = useState<number>(() =>
+    loadInitialTotalGamesWon(progress)
+  );
   const [hiddenTopicIds, setHiddenTopicIds] = useState<string[]>(loadInitialHiddenTopicIds);
 
   useEffect(() => {
@@ -81,6 +105,14 @@ export function useProgress() {
       // Ignore storage quota errors
     }
   }, [progress]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TOTAL_GAMES_WON_KEY, JSON.stringify(totalGamesWon));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [totalGamesWon]);
 
   useEffect(() => {
     try {
@@ -132,6 +164,30 @@ export function useProgress() {
         },
       };
     });
+    setTotalGamesWon((count) => Math.min(count + 1, 100000));
+  }, []);
+
+  const recordMatchPairsWin = useCallback((topicIds: string[]) => {
+    const validUniqueIds = Array.from(
+      new Set(topicIds.filter((id) => VALID_TOPIC_IDS.has(id)))
+    );
+    if (validUniqueIds.length === 0) return;
+    const now = new Date().toISOString();
+    setProgress((prev) => {
+      const next = { ...prev };
+      for (const topicId of validUniqueIds) {
+        const current = Object.hasOwn(next, topicId)
+          ? next[topicId]
+          : DEFAULT_TOPIC_PROGRESS;
+        next[topicId] = {
+          ...current,
+          gamesWon: current.gamesWon + 1,
+          lastPracticedAt: now,
+        };
+      }
+      return next;
+    });
+    setTotalGamesWon((count) => Math.min(count + 1, 100000));
   }, []);
 
   const recordQuizScore = useCallback((topicId: string, scorePercent: number) => {
@@ -203,6 +259,7 @@ export function useProgress() {
 
   const resetAllProgress = useCallback(() => {
     setProgress({});
+    setTotalGamesWon(0);
   }, []);
 
   const hiddenSet = new Set(hiddenTopicIds);
@@ -216,11 +273,6 @@ export function useProgress() {
     (t) => progress[t.id]?.verifiedByParent
   ).length;
 
-  const totalGamesWon = CATECHISM_TOPICS.reduce(
-    (sum, t) => sum + (progress[t.id]?.gamesWon ?? 0),
-    0
-  );
-
   const totalStudies = CATECHISM_TOPICS.reduce(
     (sum, t) => sum + (progress[t.id]?.studiedCount ?? 0),
     0
@@ -233,6 +285,7 @@ export function useProgress() {
     getTopicProgress,
     recordStudy,
     recordGameWin,
+    recordMatchPairsWin,
     recordQuizScore,
     toggleMasteredByChild,
     toggleVerifiedByParent,

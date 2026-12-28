@@ -29,12 +29,10 @@ jobs:
           node-version: 22
 
       - name: Zainstaluj zależności
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
+        run: npm ci --no-audit --no-fund
+
+      - name: Sprawdź typy (lint)
+        run: npm run lint
 
       - name: Zbuduj aplikację PWA
         env:

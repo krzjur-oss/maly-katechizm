@@ -23,7 +23,7 @@ function shuffleSegments(items: TextSegment[]): TextSegment[] {
 export function OrderLinesGame({ topic, onWin }: OrderLinesGameProps) {
   // For the 10 Commandments (11 segments), keep gameplay crisp by using numbered commandments 1-10 (or first 6 / 5-10) or all 10 without the intro
   const targetSegments = useMemo(() => {
-    const clean = topic.segments.filter((s) => s.label !== 'Wstęp');
+    const clean = topic.segments.filter((s) => s.label !== 'Wstęp' && !s.isRubric);
     return clean;
   }, [topic.segments]);
 

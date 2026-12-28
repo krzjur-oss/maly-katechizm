@@ -5,6 +5,7 @@ import { FillBlanksGame } from './games/FillBlanksGame';
 import { MatchPairsGame } from './games/MatchPairsGame';
 import { OrderLinesGame } from './games/OrderLinesGame';
 import { QuizGame } from './games/QuizGame';
+import { PWAInstallButton } from './PWAInstallControls';
 
 interface GamesHubProps {
   selectedGameMode: GameMode;
@@ -12,6 +13,7 @@ interface GamesHubProps {
   onChangeGameMode: (mode: GameMode) => void;
   onChangeTopicId: (topicId: string) => void;
   onWinGame: (topicId: string) => void;
+  onWinMatchSet: (topicIds: string[]) => void;
   onFinishQuiz: (topicId: string, scorePercent: number) => void;
   onOpenStudy: (topicId: string) => void;
 }
@@ -29,6 +31,7 @@ export function GamesHub({
   onChangeGameMode,
   onChangeTopicId,
   onWinGame,
+  onWinMatchSet,
   onFinishQuiz,
   onOpenStudy,
 }: GamesHubProps) {
@@ -51,16 +54,19 @@ export function GamesHub({
           </h1>
         </div>
 
-        {selectedTopicId !== 'all' && selectedGameMode !== 'pary' && (
-          <button
-            type="button"
-            onClick={() => onOpenStudy(activeTopic.id)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
-          >
-            <BookOpen className="h-4 w-4 text-blue-700" aria-hidden="true" />
-            <span>Otwórz tekst do nauki</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedTopicId !== 'all' && selectedGameMode !== 'pary' && (
+            <button
+              type="button"
+              onClick={() => onOpenStudy(activeTopic.id)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            >
+              <BookOpen className="h-4 w-4 text-blue-700" aria-hidden="true" />
+              <span>Otwórz tekst do nauki</span>
+            </button>
+          )}
+          <PWAInstallButton />
+        </div>
       </div>
 
       {/* Game Mode Selector */}
@@ -140,7 +146,7 @@ export function GamesHub({
           />
         )}
 
-        {selectedGameMode === 'pary' && <MatchPairsGame onWin={onWinGame} />}
+        {selectedGameMode === 'pary' && <MatchPairsGame onWinSet={onWinMatchSet} />}
       </div>
     </div>
   );
