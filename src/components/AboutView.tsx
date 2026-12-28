@@ -13,7 +13,7 @@ import {
 import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS, MATCH_PAIR_SETS } from '../data/catechismData';
 import { PWAInstallButton } from './PWAInstallControls';
 
-export const APP_VERSION = '1.4.2';
+export const APP_VERSION = '1.6.0';
 
 interface ChangelogEntry {
   version: string;
@@ -22,6 +22,25 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.6.0',
+    title: 'Komplet wyjaśnień w Słowniku (tematy 13–28)',
+    items: [
+      'Dodano rozwijane sekcje „Wyjaśnienie” dla pozostałych 16 tematów (od Siedmiu sakramentów świętych po Owoce Ducha Świętego) — łącznie wszystkie 28 treści w Słowniku ma pełne objaśnienia.',
+      'Rozszerzono panel wyjaśnień o obsługę opcjonalnych przykładów, list punktowanych, sekcji niecytowanych punktów oraz akapitów wprowadzających i podsumowujących.',
+      'Rozszerzono testy jednostkowe Vitest na wszystkie 28 tematów oraz weryfikację liczby punktów w każdym zestawie.',
+    ],
+  },
+  {
+    version: '1.5.0',
+    title: 'Rozwijane wyjaśnienia w Słowniku',
+    items: [
+      'Dodano w zakładce „Słownik” rozwijaną sekcję „Wyjaśnienie” dla 12 podstawowych tematów (modlitwy, akty cnót i żalu, Dekalog, przykazanie miłości, pięć przykazań kościelnych i główne prawdy wiary).',
+      'Wyjaśnienia zostały zapisane w osobnym, typowanym pliku danych (src/data/topicExplanations.ts) bez zmiany tekstów modlitw, quizów ani kluczy localStorage; działają w pełni offline.',
+      'W 4. przykazaniu kościelnym zachowano dotychczasowe brzmienie z aplikacji („w czasie Wielkiego Postu”).',
+      'Dodano testy jednostkowe Vitest weryfikujące kompletność i strukturę wszystkich 12 wyjaśnień oraz poprawną liczbę punktów (10, 2, 5, 6).',
+    ],
+  },
   {
     version: '1.4.2',
     title: 'Poprawka polskich znaków Fraunces i synchronizacji lektora',

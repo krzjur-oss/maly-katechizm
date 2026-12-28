@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, Gamepad2, Search } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
+import { TOPIC_EXPLANATIONS } from '../data/topicExplanations';
 import { GameMode, TopicCategory } from '../types/catechism';
 import { normalizeSearchText } from '../utils/search';
 import { PWAInstallButton } from './PWAInstallControls';
+import { TopicExplanationPanel } from './TopicExplanationPanel';
 
 interface DictionaryViewProps {
   hiddenTopicIds: string[];
@@ -21,6 +23,11 @@ export function DictionaryView({
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [jumpId, setJumpId] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  const toggleExplanation = (topicId: string) => {
+    setExpandedIds((prev) => ({ ...prev, [topicId]: !prev[topicId] }));
+  };
 
   const hiddenSet = useMemo(() => new Set(hiddenTopicIds), [hiddenTopicIds]);
 
@@ -146,6 +153,7 @@ export function DictionaryView({
         <div className="space-y-4">
           {filteredTopics.map((topic) => {
             const isSelectedForStudy = !hiddenSet.has(topic.id);
+            const detailedExplanation = TOPIC_EXPLANATIONS[topic.id];
 
             return (
               <article
@@ -215,11 +223,23 @@ export function DictionaryView({
                   ))}
                 </div>
 
-                {/* Short Explanation */}
+                {/* Short Summary */}
                 <div className="rounded-2xl bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">
-                  <span className="font-semibold text-stone-800">Wyjaśnienie: </span>
+                  <span className="font-semibold text-stone-800">
+                    {detailedExplanation ? 'W skrócie: ' : 'Wyjaśnienie: '}
+                  </span>
                   {topic.summaryForChild}
                 </div>
+
+                {/* Expandable Full Explanation */}
+                {detailedExplanation && (
+                  <TopicExplanationPanel
+                    topicTitle={topic.title}
+                    explanation={detailedExplanation}
+                    isExpanded={Boolean(expandedIds[topic.id])}
+                    onToggle={() => toggleExplanation(topic.id)}
+                  />
+                )}
               </article>
             );
           })}

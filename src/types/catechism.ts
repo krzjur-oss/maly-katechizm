@@ -54,3 +54,33 @@ export type ActiveTab =
   | 'o-programie';
 
 export type GameMode = 'luki' | 'kolejnosc' | 'quiz' | 'pary';
+
+export interface ExplanationQuote {
+  phrase: string;
+  explanation: string;
+}
+
+export interface ExplanationSection {
+  title: string;
+  paragraphs?: string[];
+  quotes?: ExplanationQuote[];
+  points?: ExplanationQuote[];
+  list?: string[];
+}
+
+export interface ExplanationItem {
+  number?: string;
+  title: string;
+  meaning: string;
+  example?: string;
+}
+
+export interface TopicExplanation {
+  topicId: string;
+  intro?: string;
+  introParagraphs?: string[];
+  sections?: ExplanationSection[];
+  items?: ExplanationItem[];
+  closing?: string;
+}
+
