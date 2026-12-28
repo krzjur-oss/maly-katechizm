@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Award, BookOpen, BookText, Gamepad2, ShieldCheck } from 'lucide-react';
+import { Award, BookOpen, BookText, Gamepad2, Info, ShieldCheck } from 'lucide-react';
+import { AboutView } from './components/AboutView';
 import { DictionaryView } from './components/DictionaryView';
 import { GamesHub } from './components/GamesHub';
 import { OfflineBanner } from './components/PWAInstallControls';
@@ -95,7 +96,7 @@ export default function App() {
           {/* Zone 2: Desktop Navigation Links */}
           <nav
             aria-label="Główna nawigacja"
-            className="hidden lg:flex items-center gap-6 text-sm font-medium text-stone-600"
+            className="hidden lg:flex items-center gap-5 text-sm font-medium text-stone-600"
           >
             <button
               type="button"
@@ -154,6 +155,17 @@ export default function App() {
               }`}
             >
               Dla rodziców
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('o-programie')}
+              className={`whitespace-nowrap shrink-0 transition-colors hover:text-stone-900 ${
+                activeTab === 'o-programie'
+                  ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8'
+                  : ''
+              }`}
+            >
+              O programie
             </button>
           </nav>
 
@@ -250,6 +262,8 @@ export default function App() {
             onResetAll={resetAllProgress}
           />
         )}
+
+        {activeTab === 'o-programie' && <AboutView />}
       </main>
 
       {/* Mobile Fixed Bottom Tab Bar */}
@@ -257,14 +271,15 @@ export default function App() {
         aria-label="Nawigacja mobilna"
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-md lg:hidden pb-safe"
       >
-        <div className="grid h-16 grid-cols-5 items-center">
+        <div className="grid h-16 grid-cols-6 items-center">
           {(
             [
-              { id: 'nauka', label: 'Nauka', icon: BookOpen },
-              { id: 'slownik', label: 'Słownik', icon: BookText },
-              { id: 'gry', label: 'Gry', icon: Gamepad2 },
-              { id: 'postepy', label: 'Postępy', icon: Award },
-              { id: 'rodzic', label: 'Dla rodziców', icon: ShieldCheck },
+              { id: 'nauka', label: 'Nauka', ariaLabel: 'Nauka', icon: BookOpen },
+              { id: 'slownik', label: 'Słownik', ariaLabel: 'Słownik', icon: BookText },
+              { id: 'gry', label: 'Gry', ariaLabel: 'Gry i Quizy', icon: Gamepad2 },
+              { id: 'postepy', label: 'Postępy', ariaLabel: 'Postępy', icon: Award },
+              { id: 'rodzic', label: 'Rodzic', ariaLabel: 'Dla rodziców', icon: ShieldCheck },
+              { id: 'o-programie', label: 'Info', ariaLabel: 'O programie', icon: Info },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -273,6 +288,7 @@ export default function App() {
               <button
                 key={item.id}
                 type="button"
+                aria-label={item.ariaLabel}
                 onClick={() => handleNavClick(item.id)}
                 className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
                   isActive ? 'text-blue-700' : 'text-stone-500 hover:text-stone-900'

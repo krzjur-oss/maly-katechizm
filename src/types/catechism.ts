@@ -45,6 +45,12 @@ export interface TopicProgress {
 
 export type ProgressMap = Record<string, TopicProgress>;
 
-export type ActiveTab = 'nauka' | 'slownik' | 'gry' | 'postepy' | 'rodzic';
+export type ActiveTab =
+  | 'nauka'
+  | 'slownik'
+  | 'gry'
+  | 'postepy'
+  | 'rodzic'
+  | 'o-programie';
 
 export type GameMode = 'luki' | 'kolejnosc' | 'quiz' | 'pary';
