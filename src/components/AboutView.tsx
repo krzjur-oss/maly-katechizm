@@ -13,7 +13,7 @@ import {
 import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS, MATCH_PAIR_SETS } from '../data/catechismData';
 import { PWAInstallButton } from './PWAInstallControls';
 
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.6.1';
 
 interface ChangelogEntry {
   version: string;
@@ -22,6 +22,17 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.6.1',
+    title: 'Audyt weryfikacyjno-naprawczy i testy logiki',
+    items: [
+      'Dodano prosty Error Boundary (AppErrorBoundary) z czytelnym komunikatem po polsku i przyciskiem odświeżenia strony.',
+      'Poprawiono filtrowanie elementów fokusowalnych w useDialogA11y.ts (wykluczanie elementów wewnątrz przodków aria-hidden="true").',
+      'Dodano dyskretny, zamykalny komunikat informujący, gdy przeglądarka nie pozwala zapisać postępów na stałe (bez blokowania nauki i gier).',
+      'Rozszerzono nagłówek CSP w buildzie produkcyjnym o dyrektywę form-action \'self\'.',
+      'Wydzielono czystą logikę postępów i quizu (progressState.ts, quizLogic.ts) oraz dodano 18 nowych testów jednostkowych Vitest (łącznie 30 testów w 8 plikach).',
+    ],
+  },
   {
     version: '1.6.0',
     title: 'Komplet wyjaśnień w Słowniku (tematy 13–28)',

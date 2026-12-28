@@ -3,7 +3,7 @@ import { Award, BookOpen, BookText, Gamepad2, Info, ShieldCheck } from 'lucide-r
 import { AboutView } from './components/AboutView';
 import { DictionaryView } from './components/DictionaryView';
 import { GamesHub } from './components/GamesHub';
-import { OfflineBanner } from './components/PWAInstallControls';
+import { OfflineBanner, StorageWarningBanner } from './components/PWAInstallControls';
 import { ProgressAndParentView } from './components/ProgressAndParentView';
 import { StudyReader } from './components/StudyReader';
 import { SWUpdateBanner } from './components/SWUpdateBanner';
@@ -26,6 +26,7 @@ export default function App() {
     progress,
     hiddenTopicIds,
     selectedTopics,
+    storageError,
     getTopicProgress,
     recordStudy,
     recordGameWin,
@@ -185,6 +186,7 @@ export default function App() {
       {/* Main Content Container */}
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <OfflineBanner />
+        <StorageWarningBanner visible={storageError} />
         {activeTab === 'nauka' && activeTopic && (
           <StudyReader
             key={activeTopic.id}

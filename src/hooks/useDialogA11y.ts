@@ -9,10 +9,57 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
+/**
+ * Returns visible focusable elements inside `container`, excluding any element
+ * that is itself inside an ancestor (or self) marked with `aria-hidden="true"`.
+ */
+export function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) => !el.hasAttribute('aria-hidden') && el.getClientRects().length > 0
+    (el) => !el.closest('[aria-hidden="true"]') && el.getClientRects().length > 0
   );
+}
+
+export function handleDialogKeyDown(
+  e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'preventDefault' | 'stopPropagation'>,
+  container: HTMLElement | null,
+  activeElement: Element | null,
+  onClose: () => void
+): void {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    onClose();
+    return;
+  }
+
+  if (e.key === 'Tab') {
+    if (!container) return;
+
+    const focusables = getFocusableElements(container);
+    if (focusables.length === 0) {
+      e.preventDefault();
+      return;
+    }
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+
+    if (e.shiftKey) {
+      if (activeElement === first || !container.contains(activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (activeElement === last || !container.contains(activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}
+
+export function restoreOpenerFocus(opener: HTMLElement | null): void {
+  if (opener && opener.isConnected) {
+    opener.focus();
+  }
 }
 
 /**
@@ -45,47 +92,17 @@ export function useDialogA11y(
       }
     }
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCloseRef.current();
-        return;
-      }
-
-      if (e.key === 'Tab') {
-        const container = dialogRef.current;
-        if (!container) return;
-
-        const focusables = getFocusableElements(container);
-        if (focusables.length === 0) {
-          e.preventDefault();
-          return;
-        }
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const active = document.activeElement;
-
-        if (e.shiftKey) {
-          if (active === first || !container.contains(active)) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else if (active === last || !container.contains(active)) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
+    const listener = (e: KeyboardEvent) => {
+      handleDialogKeyDown(e, dialogRef.current, document.activeElement, () =>
+        onCloseRef.current()
+      );
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', listener);
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      if (opener && opener.isConnected) {
-        opener.focus();
-      }
+      document.removeEventListener('keydown', listener);
+      restoreOpenerFocus(opener);
     };
   }, [isOpen, dialogRef, initialFocusRef]);
 }

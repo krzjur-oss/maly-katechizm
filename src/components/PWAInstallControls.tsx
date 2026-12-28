@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Share, Smartphone, WifiOff, X } from 'lucide-react';
+import { AlertCircle, Download, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
@@ -118,6 +118,39 @@ export function OfflineBanner() {
       <span>
         Tryb offline — wszystkie {CATECHISM_TOPICS.length} modlitw i prawd, podświetlanie tekstu, gry i quizy działają bez dostępu do internetu.
       </span>
+    </div>
+  );
+}
+
+interface StorageWarningBannerProps {
+  visible: boolean;
+}
+
+export function StorageWarningBanner({ visible }: StorageWarningBannerProps) {
+  const [dismissed, setDismissed] = useState(false);
+
+  if (!visible || dismissed) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-stone-300 bg-stone-100 px-4 py-3 text-xs sm:text-sm font-medium text-stone-800"
+    >
+      <div className="flex items-center gap-2.5">
+        <AlertCircle className="h-4 w-4 shrink-0 text-stone-600" aria-hidden="true" />
+        <span>
+          Przeglądarka nie pozwala zapisać postępów na stałe. Możesz dalej korzystać z nauki i gier w tej sesji.
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label="Ukryj komunikat o zapisie danych"
+        className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-xl text-stone-600 transition-colors hover:bg-stone-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
     </div>
   );
 }

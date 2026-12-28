@@ -1,125 +1,58 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
 import { ProgressMap, TopicProgress } from '../types/catechism';
+import {
+  DEFAULT_TOPIC_PROGRESS,
+  HIDDEN_TOPICS_KEY,
+  MAX_COUNT,
+  PROGRESS_STORAGE_KEY,
+  TOTAL_GAMES_WON_KEY,
+  VALID_TOPIC_IDS,
+  applyGameWin,
+  applyMatchPairsWin,
+  applyQuizScore,
+  applyStudyRecord,
+  applyToggleHiddenTopic,
+  loadHiddenTopicIdsFromStorage,
+  loadProgressFromStorage,
+  loadTotalGamesWonFromStorage,
+  safeWriteJson,
+} from '../utils/progressState';
 
-const STORAGE_KEY = 'maly-katechizm-progress-v1';
-const HIDDEN_TOPICS_KEY = 'maly-katechizm-hidden-topics-v1';
-const TOTAL_GAMES_WON_KEY = 'maly-katechizm-total-games-won-v1';
-
-const DEFAULT_TOPIC_PROGRESS: TopicProgress = {
-  studiedCount: 0,
-  bestQuizScore: 0,
-  gamesWon: 0,
-  masteredByChild: false,
-  verifiedByParent: false,
-};
-
-const VALID_TOPIC_IDS = new Set(CATECHISM_TOPICS.map((t) => t.id));
-
-function toSafeCount(val: unknown, max = 100000): number {
-  return typeof val === 'number' && Number.isFinite(val) && val >= 0
-    ? Math.min(Math.floor(val), max)
-    : 0;
-}
-
-function loadInitialProgress(): ProgressMap {
+function getBrowserStorage(): Storage | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return {};
-    }
-
-    const sanitized: ProgressMap = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (!VALID_TOPIC_IDS.has(key) || !value || typeof value !== 'object' || Array.isArray(value)) {
-        continue;
-      }
-      const record = value as Record<string, unknown>;
-      sanitized[key] = {
-        studiedCount: toSafeCount(record.studiedCount),
-        bestQuizScore: Math.min(100, toSafeCount(record.bestQuizScore, 100)),
-        gamesWon: toSafeCount(record.gamesWon),
-        masteredByChild: record.masteredByChild === true,
-        verifiedByParent: record.verifiedByParent === true,
-        lastPracticedAt:
-          typeof record.lastPracticedAt === 'string' && !Number.isNaN(Date.parse(record.lastPracticedAt))
-            ? record.lastPracticedAt
-            : undefined,
-      };
-    }
-    return sanitized;
+    return typeof window !== 'undefined' ? window.localStorage : null;
   } catch {
-    return {};
-  }
-}
-
-function loadInitialHiddenTopicIds(): string[] {
-  try {
-    const raw = localStorage.getItem(HIDDEN_TOPICS_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return Array.from(
-      new Set(
-        parsed.filter((id): id is string => typeof id === 'string' && VALID_TOPIC_IDS.has(id))
-      )
-    );
-  } catch {
-    return [];
-  }
-}
-
-function sumTopicGamesWon(map: ProgressMap): number {
-  return CATECHISM_TOPICS.reduce((sum, t) => sum + (map[t.id]?.gamesWon ?? 0), 0);
-}
-
-function loadInitialTotalGamesWon(initialProgress: ProgressMap): number {
-  try {
-    const raw = localStorage.getItem(TOTAL_GAMES_WON_KEY);
-    if (raw === null) {
-      return sumTopicGamesWon(initialProgress);
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0) {
-      return toSafeCount(parsed);
-    }
-    return sumTopicGamesWon(initialProgress);
-  } catch {
-    return sumTopicGamesWon(initialProgress);
+    return null;
   }
 }
 
 export function useProgress() {
-  const [progress, setProgress] = useState<ProgressMap>(loadInitialProgress);
-  const [totalGamesWon, setTotalGamesWon] = useState<number>(() =>
-    loadInitialTotalGamesWon(progress)
+  const [progress, setProgress] = useState<ProgressMap>(() =>
+    loadProgressFromStorage(getBrowserStorage())
   );
-  const [hiddenTopicIds, setHiddenTopicIds] = useState<string[]>(loadInitialHiddenTopicIds);
+  const [totalGamesWon, setTotalGamesWon] = useState<number>(() =>
+    loadTotalGamesWonFromStorage(getBrowserStorage(), progress)
+  );
+  const [hiddenTopicIds, setHiddenTopicIds] = useState<string[]>(() =>
+    loadHiddenTopicIdsFromStorage(getBrowserStorage())
+  );
+  const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
-    } catch {
-      // Ignore storage quota errors
+    if (!safeWriteJson(getBrowserStorage(), PROGRESS_STORAGE_KEY, progress)) {
+      setStorageError(true);
     }
   }, [progress]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(TOTAL_GAMES_WON_KEY, JSON.stringify(totalGamesWon));
-    } catch {
-      // Ignore storage quota errors
-    }
+    const ok = safeWriteJson(getBrowserStorage(), TOTAL_GAMES_WON_KEY, totalGamesWon);
+    if (!ok) setStorageError(true);
   }, [totalGamesWon]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(HIDDEN_TOPICS_KEY, JSON.stringify(hiddenTopicIds));
-    } catch {
-      // Ignore storage quota errors
-    }
+    const ok = safeWriteJson(getBrowserStorage(), HIDDEN_TOPICS_KEY, hiddenTopicIds);
+    if (!ok) setStorageError(true);
   }, [hiddenTopicIds]);
 
   const getTopicProgress = useCallback(
@@ -133,87 +66,31 @@ export function useProgress() {
   );
 
   const recordStudy = useCallback((topicId: string) => {
-    if (!VALID_TOPIC_IDS.has(topicId)) return;
-    setProgress((prev) => {
-      const current = Object.hasOwn(prev, topicId)
-        ? prev[topicId]
-        : DEFAULT_TOPIC_PROGRESS;
-      return {
-        ...prev,
-        [topicId]: {
-          ...current,
-          studiedCount: current.studiedCount + 1,
-          lastPracticedAt: new Date().toISOString(),
-        },
-      };
-    });
+    setProgress((prev) => applyStudyRecord(prev, topicId));
   }, []);
 
   const recordGameWin = useCallback((topicId: string) => {
     if (!VALID_TOPIC_IDS.has(topicId)) return;
-    setProgress((prev) => {
-      const current = Object.hasOwn(prev, topicId)
-        ? prev[topicId]
-        : DEFAULT_TOPIC_PROGRESS;
-      return {
-        ...prev,
-        [topicId]: {
-          ...current,
-          gamesWon: current.gamesWon + 1,
-          lastPracticedAt: new Date().toISOString(),
-        },
-      };
-    });
-    setTotalGamesWon((count) => Math.min(count + 1, 100000));
+    setProgress((prev) => applyGameWin(prev, topicId));
+    setTotalGamesWon((count) => Math.min(count + 1, MAX_COUNT));
   }, []);
 
   const recordMatchPairsWin = useCallback((topicIds: string[]) => {
-    const validUniqueIds = Array.from(
-      new Set(topicIds.filter((id) => VALID_TOPIC_IDS.has(id)))
-    );
+    const validUniqueIds = Array.from(new Set(topicIds.filter((id) => VALID_TOPIC_IDS.has(id))));
     if (validUniqueIds.length === 0) return;
     const now = new Date().toISOString();
-    setProgress((prev) => {
-      const next = { ...prev };
-      for (const topicId of validUniqueIds) {
-        const current = Object.hasOwn(next, topicId)
-          ? next[topicId]
-          : DEFAULT_TOPIC_PROGRESS;
-        next[topicId] = {
-          ...current,
-          gamesWon: current.gamesWon + 1,
-          lastPracticedAt: now,
-        };
-      }
-      return next;
-    });
-    setTotalGamesWon((count) => Math.min(count + 1, 100000));
+    setProgress((prev) => applyMatchPairsWin(prev, validUniqueIds, now).nextProgress);
+    setTotalGamesWon((count) => Math.min(count + 1, MAX_COUNT));
   }, []);
 
   const recordQuizScore = useCallback((topicId: string, scorePercent: number) => {
-    if (!VALID_TOPIC_IDS.has(topicId) || !Number.isFinite(scorePercent)) return;
-    const clampedScore = Math.max(0, Math.min(100, Math.round(scorePercent)));
-    setProgress((prev) => {
-      const current = Object.hasOwn(prev, topicId)
-        ? prev[topicId]
-        : DEFAULT_TOPIC_PROGRESS;
-      return {
-        ...prev,
-        [topicId]: {
-          ...current,
-          bestQuizScore: Math.max(current.bestQuizScore, clampedScore),
-          lastPracticedAt: new Date().toISOString(),
-        },
-      };
-    });
+    setProgress((prev) => applyQuizScore(prev, topicId, scorePercent));
   }, []);
 
   const toggleMasteredByChild = useCallback((topicId: string) => {
     if (!VALID_TOPIC_IDS.has(topicId)) return;
     setProgress((prev) => {
-      const current = Object.hasOwn(prev, topicId)
-        ? prev[topicId]
-        : DEFAULT_TOPIC_PROGRESS;
+      const current = Object.hasOwn(prev, topicId) ? prev[topicId] : DEFAULT_TOPIC_PROGRESS;
       return {
         ...prev,
         [topicId]: {
@@ -228,9 +105,7 @@ export function useProgress() {
   const toggleVerifiedByParent = useCallback((topicId: string) => {
     if (!VALID_TOPIC_IDS.has(topicId)) return;
     setProgress((prev) => {
-      const current = Object.hasOwn(prev, topicId)
-        ? prev[topicId]
-        : DEFAULT_TOPIC_PROGRESS;
+      const current = Object.hasOwn(prev, topicId) ? prev[topicId] : DEFAULT_TOPIC_PROGRESS;
       return {
         ...prev,
         [topicId]: {
@@ -243,10 +118,7 @@ export function useProgress() {
   }, []);
 
   const toggleTopicSelectedForStudy = useCallback((topicId: string) => {
-    if (!VALID_TOPIC_IDS.has(topicId)) return;
-    setHiddenTopicIds((prev) =>
-      prev.includes(topicId) ? prev.filter((id) => id !== topicId) : [...prev, topicId]
-    );
+    setHiddenTopicIds((prev) => applyToggleHiddenTopic(prev, topicId));
   }, []);
 
   const selectAllTopicsForStudy = useCallback(() => {
@@ -282,6 +154,7 @@ export function useProgress() {
     progress,
     hiddenTopicIds,
     selectedTopics,
+    storageError,
     getTopicProgress,
     recordStudy,
     recordGameWin,

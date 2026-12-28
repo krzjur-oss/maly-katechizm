@@ -74,7 +74,7 @@ export default defineConfig(() => {
         apply: 'build',
         transformIndexHtml(html) {
           const csp =
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'";
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
           return html.replace(
             '<head>',
             `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`

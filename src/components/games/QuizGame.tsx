@@ -8,128 +8,20 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
-import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS } from '../../data/catechismData';
+import { CATECHISM_TOPICS } from '../../data/catechismData';
 import { QuizQuestion } from '../../types/catechism';
+import {
+  collectQuizScoreReports,
+  drawQuizRound,
+  getDefaultRoundSize,
+  getPoolForTopic,
+  getRoundSizeOptions,
+} from '../../utils/quizLogic';
 
 interface QuizGameProps {
   topicId: string | 'all';
   onFinishQuiz: (topicId: string, scorePercent: number) => void;
   onOpenStudy: (topicId: string) => void;
-}
-
-const SEEN_STORAGE_KEY = 'maly-katechizm-quiz-seen-v1';
-const VALID_QUESTION_IDS = new Set(ALL_QUIZ_QUESTIONS.map((q) => q.id));
-
-let inMemorySeen: Record<string, string[]> = {};
-
-function shuffleArray<T>(items: T[]): T[] {
-  const arr = [...items];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
-function readSeenMap(): Record<string, string[]> {
-  if (typeof window === 'undefined') return inMemorySeen;
-  try {
-    const raw = window.localStorage.getItem(SEEN_STORAGE_KEY);
-    if (!raw) return inMemorySeen;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return inMemorySeen;
-    }
-    const sanitized: Record<string, string[]> = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (!Array.isArray(value)) continue;
-      const validIds = value.filter(
-        (id): id is string => typeof id === 'string' && VALID_QUESTION_IDS.has(id)
-      );
-      if (validIds.length > 0) {
-        sanitized[key] = Array.from(new Set(validIds));
-      }
-    }
-    return sanitized;
-  } catch {
-    return inMemorySeen;
-  }
-}
-
-function writeSeenIds(scopeKey: string, ids: string[]): void {
-  const cleanIds = Array.from(
-    new Set(ids.filter((id) => VALID_QUESTION_IDS.has(id)))
-  );
-  const current = readSeenMap();
-  const next: Record<string, string[]> = { ...current, [scopeKey]: cleanIds };
-  inMemorySeen = next;
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage quota or privacy-mode errors; inMemorySeen still prevents repeats.
-  }
-}
-
-function shuffleQuestionOptions(question: QuizQuestion): QuizQuestion {
-  const indexedOptions = question.options.map((text, idx) => ({
-    text,
-    isCorrect: idx === question.correctIndex,
-  }));
-  const shuffled = shuffleArray(indexedOptions);
-  const newCorrectIndex = shuffled.findIndex((item) => item.isCorrect);
-  return {
-    ...question,
-    options: shuffled.map((item) => item.text),
-    correctIndex: newCorrectIndex >= 0 ? newCorrectIndex : question.correctIndex,
-  };
-}
-
-function drawQuizRound(
-  scopeKey: string,
-  pool: QuizQuestion[],
-  desiredCount: number
-): QuizQuestion[] {
-  if (pool.length === 0) return [];
-  const count = Math.max(1, Math.min(desiredCount, pool.length));
-  const seenMap = readSeenMap();
-  const seenIds = Object.hasOwn(seenMap, scopeKey) ? seenMap[scopeKey] : [];
-  const seenSet = new Set(seenIds);
-
-  const unseen = shuffleArray(pool.filter((q) => !seenSet.has(q.id)));
-  const seen = shuffleArray(pool.filter((q) => seenSet.has(q.id)));
-
-  let selected: QuizQuestion[];
-  let nextSeenIds: string[];
-
-  if (unseen.length >= count) {
-    selected = unseen.slice(0, count);
-    nextSeenIds = [...seenIds, ...selected.map((q) => q.id)];
-  } else {
-    selected = [...unseen, ...seen.slice(0, count - unseen.length)];
-    nextSeenIds = selected.map((q) => q.id);
-  }
-
-  writeSeenIds(scopeKey, nextSeenIds);
-  return selected.map(shuffleQuestionOptions);
-}
-
-function getPoolForTopic(topicId: string | 'all'): QuizQuestion[] {
-  if (topicId === 'all') return ALL_QUIZ_QUESTIONS;
-  const found = CATECHISM_TOPICS.find((t) => t.id === topicId);
-  return found ? found.quizQuestions : [];
-}
-
-function getRoundSizeOptions(topicId: string | 'all', poolLength: number): number[] {
-  const base = topicId === 'all' ? [5, 10, 15] : [3, 5];
-  const valid = base.filter((n) => n <= poolLength);
-  if (valid.length === 0 && poolLength > 0) return [poolLength];
-  return valid;
-}
-
-function getDefaultRoundSize(topicId: string | 'all', poolLength: number): number {
-  const preferred = topicId === 'all' ? 10 : 3;
-  return Math.min(preferred, poolLength);
 }
 
 export function QuizGame({ topicId, onFinishQuiz, onOpenStudy }: QuizGameProps) {
@@ -194,16 +86,10 @@ export function QuizGame({ topicId, onFinishQuiz, onOpenStudy }: QuizGameProps) 
       setCurrentIdx((i) => i + 1);
       setSelectedOption(null);
     } else {
-      const percent = Math.round((score / questions.length) * 100);
       setFinished(true);
-      if (topicId !== 'all') {
-        onFinishQuiz(topicId, percent);
-      } else {
-        Object.entries(topicStats).forEach(([id, stats]) => {
-          if (stats.total >= 3) {
-            onFinishQuiz(id, Math.round((stats.correct / stats.total) * 100));
-          }
-        });
+      const reports = collectQuizScoreReports(topicId, questions.length, score, topicStats);
+      for (const report of reports) {
+        onFinishQuiz(report.topicId, report.scorePercent);
       }
     }
   };
