@@ -13,7 +13,7 @@ import {
 import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS, MATCH_PAIR_SETS } from '../data/catechismData';
 import { PWAInstallButton } from './PWAInstallControls';
 
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.4.2';
 
 interface ChangelogEntry {
   version: string;
@@ -22,6 +22,17 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.4.2',
+    title: 'Poprawka polskich znaków Fraunces i synchronizacji lektora',
+    items: [
+      'Cofnięto pakiet @fontsource-variable/fraunces do wersji ^5.3.2 (poprawne kreski nad literami ć, ń, ś, ź).',
+      'Gdy lektor jest włączony i rozpoczyna lub wznawia czytanie wersu (także po zmianie tempa, listy głosów lub włączeniu lektora w trakcie), podświetlenie startuje od pierwszego słowa (indeks 0).',
+      'Dotknięcie wersu przy zatrzymanym odtwarzaniu i włączonym lektorze uruchamia podświetlanie słowo po słowie tylko dla tego wersu (przycisk pokazuje „Pauza”); w trybie ciągłym eliminuje podwójne wywołanie speak.',
+      'Dodano synchronizację podświetlania przez zdarzenie utterance.onboundary (z uwzględnieniem długości prefiksu i ignorowaniem zdarzeń z anulowanych wypowiedzi), z zachowaniem zegara WORD_PACE_MS jako trybu zapasowego.',
+      'Wydzielono funkcję getWordIndexFromCharIndex do src/utils/speechSync.ts wraz z testami jednostkowymi (z prefiksem i bez).',
+    ],
+  },
   {
     version: '1.4.1',
     title: 'Poprawki CSP, dostępności okien dialogowych i quizu',

@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
+import { getWordIndexFromCharIndex } from '../utils/speechSync';
 import {
   CatechismTopic,
   FontScale,
@@ -83,6 +84,10 @@ function maskWord(word: string, mode: MaskMode): string {
     return `${letters[0]}${'·'.repeat(Math.max(2, Math.min(5, letters.length - 1)))}${punct}`;
   }
   return `${'_'.repeat(Math.max(3, Math.min(8, letters.length)))}${punct}`;
+}
+
+function getSegmentSpokenPrefix(label?: string): string {
+  return label && label !== 'Wstęp' && label !== 'K.' && label !== 'W.' ? `${label} ` : '';
 }
 
 export function StudyReader({
@@ -154,13 +159,19 @@ export function StudyReader({
   }, [topic.segments]);
 
   const [speechPollTick, setSpeechPollTick] = useState(0);
+  const [replayTick, setReplayTick] = useState(0);
+  const [usingBoundarySync, setUsingBoundarySync] = useState(false);
   const speechDoneRef = useRef<boolean>(true);
   const speechSafetyTimerRef = useRef<number | null>(null);
   const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const boundaryActiveRef = useRef<boolean>(false);
+  const singleSegmentModeRef = useRef<boolean>(false);
 
   const stopSpeech = useCallback(() => {
     speechDoneRef.current = true;
     activeUtteranceRef.current = null;
+    boundaryActiveRef.current = false;
+    setUsingBoundarySync(false);
     if (speechSafetyTimerRef.current !== null) {
       window.clearTimeout(speechSafetyTimerRef.current);
       speechSafetyTimerRef.current = null;
@@ -173,6 +184,7 @@ export function StudyReader({
   // Reset transient playback state whenever topic changes
   useEffect(() => {
     stopSpeech();
+    singleSegmentModeRef.current = false;
     setIsPlaying(false);
     setActiveSegmentIndex(firstPlayableIndex);
     setActiveWordIndex(-1);
@@ -188,7 +200,7 @@ export function StudyReader({
 
   // Speak active segment in Polish when voiceEnabled and playing
   const speakSegment = useCallback(
-    (segmentText: string) => {
+    (segmentText: string, prefix: string) => {
       if (!voiceEnabled || !speechAvailable) {
         speechDoneRef.current = true;
         return;
@@ -201,11 +213,16 @@ export function StudyReader({
         window.clearTimeout(speechSafetyTimerRef.current);
       }
       speechDoneRef.current = false;
+      boundaryActiveRef.current = false;
+      setUsingBoundarySync(false);
 
       const latestVoices = window.speechSynthesis.getVoices();
       const selectedVoice = polishVoice ?? pickPolishVoice(latestVoices);
 
-      const utterance = new SpeechSynthesisUtterance(segmentText);
+      const fullText = `${prefix}${segmentText}`;
+      const prefixLength = prefix.length;
+
+      const utterance = new SpeechSynthesisUtterance(fullText);
       utterance.lang = selectedVoice?.lang ? selectedVoice.lang.replace('_', '-') : 'pl-PL';
       if (selectedVoice) {
         utterance.voice = selectedVoice;
@@ -213,46 +230,62 @@ export function StudyReader({
       utterance.rate = pace === 'slow' ? 0.78 : pace === 'fast' ? 1.12 : 0.94;
       utterance.pitch = 1;
 
+      utterance.onboundary = (event) => {
+        if (activeUtteranceRef.current !== utterance) return;
+        if (event.name !== 'word') return;
+        const wordIdx = getWordIndexFromCharIndex(segmentText, event.charIndex, prefixLength);
+        if (wordIdx === null) return;
+        if (!boundaryActiveRef.current) {
+          boundaryActiveRef.current = true;
+          setUsingBoundarySync(true);
+        }
+        setActiveWordIndex(wordIdx);
+      };
+
       utterance.onend = () => {
         if (activeUtteranceRef.current === utterance) {
           activeUtteranceRef.current = null;
           speechDoneRef.current = true;
+          setSpeechPollTick((t) => t + 1);
         }
       };
       utterance.onerror = () => {
         if (activeUtteranceRef.current === utterance) {
           activeUtteranceRef.current = null;
           speechDoneRef.current = true;
+          setSpeechPollTick((t) => t + 1);
         }
       };
 
       activeUtteranceRef.current = utterance;
       // Safety fallback scaled to word count and speech rate in case browser TTS does not fire onend
-      const wordCount = segmentText.split(/\s+/).filter(Boolean).length;
+      const wordCount = fullText.split(/\s+/).filter(Boolean).length;
       const safetyTimeoutMs = Math.max(15000, (wordCount * 1000) / utterance.rate);
       speechSafetyTimerRef.current = window.setTimeout(() => {
-        speechDoneRef.current = true;
+        if (activeUtteranceRef.current === utterance) {
+          activeUtteranceRef.current = null;
+          speechDoneRef.current = true;
+          setSpeechPollTick((t) => t + 1);
+        }
       }, safetyTimeoutMs);
       window.speechSynthesis.speak(utterance);
     },
     [voiceEnabled, speechAvailable, pace, polishVoice]
   );
 
-  // Trigger voice when segment advances while playing
+  // Trigger voice when segment advances, playback resumes, pace/voice changes, or voice is enabled mid-play
   useEffect(() => {
     if (isPlaying && voiceEnabled) {
       const seg = topic.segments[activeSegmentIndex];
       if (seg && !seg.isRubric) {
-        const prefix =
-          seg.label && seg.label !== 'Wstęp' && seg.label !== 'K.' && seg.label !== 'W.'
-            ? `${seg.label} `
-            : '';
-        speakSegment(`${prefix}${seg.text}`);
+        const prefix = getSegmentSpokenPrefix(seg.label);
+        setActiveWordIndex(0);
+        speakSegment(seg.text, prefix);
       }
     }
-  }, [isPlaying, activeSegmentIndex, voiceEnabled, topic.segments, speakSegment]);
+  }, [isPlaying, activeSegmentIndex, replayTick, voiceEnabled, topic.segments, speakSegment]);
 
-  // Word-by-word highlight timer (waits for speech end if voiceEnabled is active)
+  // Word-by-word highlight timer (uses onboundary when emitted; falls back to WORD_PACE_MS; waits for onend)
   useEffect(() => {
     if (!isPlaying) return;
 
@@ -261,28 +294,49 @@ export function StudyReader({
       onRecordStudy(topic.id);
     }
 
+    const advanceOrStop = () => {
+      if (singleSegmentModeRef.current) {
+        singleSegmentModeRef.current = false;
+        setIsPlaying(false);
+        setActiveWordIndex(-1);
+        return;
+      }
+      const nextPlayable = playableIndices.find((idx) => idx > activeSegmentIndex);
+      if (nextPlayable !== undefined) {
+        if (voiceEnabled && speechAvailable) {
+          speechDoneRef.current = false;
+        }
+        setActiveSegmentIndex(nextPlayable);
+        setActiveWordIndex(0);
+      } else {
+        setIsPlaying(false);
+        setActiveSegmentIndex(firstPlayableIndex);
+        setActiveWordIndex(-1);
+        stopSpeech();
+      }
+    };
+
     const wordsInCurrent = segmentWords[activeSegmentIndex] ?? [];
     const intervalMs = WORD_PACE_MS[pace];
     const isAtEndOfSegment = activeWordIndex + 1 >= wordsInCurrent.length;
+    const waitingForSpeech = voiceEnabled && speechAvailable && !speechDoneRef.current;
+
+    if (voiceEnabled && speechAvailable && usingBoundarySync) {
+      if (speechDoneRef.current) {
+        advanceOrStop();
+      }
+      return;
+    }
 
     const timer = window.setTimeout(() => {
       if (!isAtEndOfSegment) {
         setActiveWordIndex((w) => w + 1);
-      } else if (voiceEnabled && speechAvailable && !speechDoneRef.current) {
+      } else if (waitingForSpeech) {
         setSpeechPollTick((t) => t + 1);
       } else {
-        const nextPlayable = playableIndices.find((idx) => idx > activeSegmentIndex);
-        if (nextPlayable !== undefined) {
-          setActiveSegmentIndex(nextPlayable);
-          setActiveWordIndex(0);
-        } else {
-          setIsPlaying(false);
-          setActiveSegmentIndex(firstPlayableIndex);
-          setActiveWordIndex(-1);
-          stopSpeech();
-        }
+        advanceOrStop();
       }
-    }, activeWordIndex === -1 ? 180 : isAtEndOfSegment && voiceEnabled && !speechDoneRef.current ? 250 : intervalMs);
+    }, activeWordIndex === -1 ? 180 : isAtEndOfSegment && waitingForSpeech ? 250 : intervalMs);
 
     return () => window.clearTimeout(timer);
   }, [
@@ -290,6 +344,7 @@ export function StudyReader({
     activeSegmentIndex,
     activeWordIndex,
     speechPollTick,
+    usingBoundarySync,
     segmentWords,
     playableIndices,
     firstPlayableIndex,
@@ -303,14 +358,16 @@ export function StudyReader({
 
   const handleTogglePlay = () => {
     if (isPlaying) {
+      singleSegmentModeRef.current = false;
       setIsPlaying(false);
       stopSpeech();
     } else {
       if (playableIndices.length === 0) return;
+      singleSegmentModeRef.current = false;
       if (!playableIndices.includes(activeSegmentIndex)) {
         setActiveSegmentIndex(firstPlayableIndex);
       }
-      if (activeWordIndex === -1) {
+      if (activeWordIndex === -1 || voiceEnabled) {
         setActiveWordIndex(0);
       }
       setIsPlaying(true);
@@ -318,6 +375,7 @@ export function StudyReader({
   };
 
   const handleResetHighlight = () => {
+    singleSegmentModeRef.current = false;
     setIsPlaying(false);
     stopSpeech();
     setActiveSegmentIndex(firstPlayableIndex);
@@ -326,6 +384,7 @@ export function StudyReader({
 
   const handleStepSegment = (delta: number) => {
     if (playableIndices.length === 0) return;
+    singleSegmentModeRef.current = false;
     stopSpeech();
     const currentPos = playableIndices.indexOf(activeSegmentIndex);
     const safePos = currentPos >= 0 ? currentPos : 0;
@@ -342,11 +401,14 @@ export function StudyReader({
     setActiveSegmentIndex(segIndex);
     setActiveWordIndex(0);
     if (voiceEnabled && speechAvailable) {
-      const prefix =
-        seg.label && seg.label !== 'Wstęp' && seg.label !== 'K.' && seg.label !== 'W.'
-          ? `${seg.label} `
-          : '';
-      speakSegment(`${prefix}${seg.text}`);
+      if (isPlaying) {
+        singleSegmentModeRef.current = false;
+        setReplayTick((t) => t + 1);
+      } else {
+        singleSegmentModeRef.current = true;
+        setIsPlaying(true);
+      }
+      return;
     }
     if (studyLoggedRef.current !== topic.id) {
       studyLoggedRef.current = topic.id;
