@@ -34,6 +34,9 @@ jobs:
       - name: Sprawdź typy (lint)
         run: npm run lint
 
+      - name: Uruchom testy
+        run: npm test
+
       - name: Zbuduj aplikację PWA
         env:
           VITE_BASE_PATH: /maly-katechizm/

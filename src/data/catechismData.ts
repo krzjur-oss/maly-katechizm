@@ -1643,9 +1643,9 @@ export const CATECHISM_TOPICS: CatechismTopic[] = [
         question: 'Kim jest Anioł Stróż według nauczania Kościoła?',
         options: [
           'Posłańcem i przyjacielem od Boga, który opiekuje się człowiekiem',
-          'Bohater popularnej bajki rysunkowej, który podróżuje na latającym dywanie',
-          'Złota gwiazdka na ciemnym niebie, którą można zobaczyć tylko przez lunetę',
-          'Zwykły listonosz, który raz w miesiącu przynosi kolorowe pocztówki z wakacji',
+          'Bohaterem popularnej bajki rysunkowej, który podróżuje na latającym dywanie',
+          'Złotą gwiazdką na ciemnym niebie, którą można zobaczyć tylko przez lunetę',
+          'Zwykłym listonoszem, który raz w miesiącu przynosi kolorowe pocztówki z wakacji',
         ],
         correctIndex: 0,
         explanation: 'Każdemu człowiekowi Bóg daje Anioła Stróża jako duchowego opiekuna i przewodnika ku dobru.',

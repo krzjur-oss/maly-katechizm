@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Download, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const iosDialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y(showIOSGuide, iosDialogRef, () => setShowIOSGuide(false));
 
   if (isInstalled) {
     return null;
@@ -38,6 +42,7 @@ export function PWAInstallButton() {
 
         {showIOSGuide && (
           <div
+            ref={iosDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="ios-install-title"

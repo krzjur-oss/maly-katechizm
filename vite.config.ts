@@ -11,6 +11,9 @@ export default defineConfig(() => {
 
   return {
     base: basePath,
+    build: {
+      assetsInlineLimit: 0,
+    },
     plugins: [
       react(),
       tailwindcss(),

@@ -13,7 +13,7 @@ import {
 import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS, MATCH_PAIR_SETS } from '../data/catechismData';
 import { PWAInstallButton } from './PWAInstallControls';
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.4.1';
 
 interface ChangelogEntry {
   version: string;
@@ -22,6 +22,17 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.4.1',
+    title: 'Poprawki CSP, dostępności okien dialogowych i quizu',
+    items: [
+      'Ustawiono build.assetsInlineLimit: 0 w konfiguracji Vite, aby czcionki nie były osadzane w CSS jako data: przy zachowaniu ścisłego CSP (font-src \'self\').',
+      'Ujednolicono formę gramatyczną (narzędnik) trzech błędnych odpowiedzi w pytaniu o Anioła Stróża (q-ab-5).',
+      'Dodano zamykanie klawiszem Escape, pułapkę fokusu oraz powrót fokusu do przycisku otwierającego w bramce rodzica i instrukcji instalacji na iOS.',
+      'Zmieniono etykietę kafelka postępów z „Czytania z lektorem” na „Sesje czytania” (bez zmiany licznika).',
+      'Dodano krok uruchamiający testy (npm test) w procesie CI po sprawdzeniu typów (npm run lint).',
+    ],
+  },
   {
     version: '1.4.0',
     title: 'Zakładka „O programie” i ulepszenia quizów',

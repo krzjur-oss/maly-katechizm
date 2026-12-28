@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { CATECHISM_TOPICS } from '../data/catechismData';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { GameMode, ProgressMap } from '../types/catechism';
 import { PWAInstallButton } from './PWAInstallControls';
 
@@ -64,6 +65,15 @@ export function ProgressAndParentView({
   const [challenge, setChallenge] = useState(createMultiplicationChallenge);
   const [gateAnswer, setGateAnswer] = useState('');
   const [gateError, setGateError] = useState('');
+  const gateDialogRef = useRef<HTMLDivElement>(null);
+  const gateInputRef = useRef<HTMLInputElement>(null);
+
+  useDialogA11y(
+    Boolean(pendingAction),
+    gateDialogRef,
+    () => setPendingAction(null),
+    gateInputRef
+  );
 
   // Lock parent gate again whenever leaving the parent tab
   useEffect(() => {
@@ -179,7 +189,7 @@ export function ProgressAndParentView({
         </div>
 
         <div className="rounded-2xl border border-stone-200 bg-white p-4">
-          <p className="text-xs font-medium text-stone-500">Czytania z lektorem</p>
+          <p className="text-xs font-medium text-stone-500">Sesje czytania</p>
           <p className="mt-1 font-display text-2xl font-semibold tabular-nums text-amber-700">
             {totalStudies}
           </p>
@@ -481,6 +491,7 @@ export function ProgressAndParentView({
       {/* Parent Gate Dialog */}
       {pendingAction && (
         <div
+          ref={gateDialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="parent-gate-title"
@@ -529,10 +540,10 @@ export function ProgressAndParentView({
                 ?
               </label>
               <input
+                ref={gateInputRef}
                 id="parent-gate-input"
                 type="number"
                 inputMode="numeric"
-                autoFocus
                 value={gateAnswer}
                 onChange={(e) => {
                   setGateAnswer(e.target.value);
