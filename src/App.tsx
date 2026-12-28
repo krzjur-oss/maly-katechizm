@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Award, BookOpen, Gamepad2, ShieldCheck } from 'lucide-react';
+import { Award, BookOpen, BookText, Gamepad2, ShieldCheck } from 'lucide-react';
+import { DictionaryView } from './components/DictionaryView';
 import { GamesHub } from './components/GamesHub';
 import { OfflineBanner } from './components/PWAInstallControls';
 import { ProgressAndParentView } from './components/ProgressAndParentView';
@@ -17,12 +18,17 @@ export default function App() {
 
   const {
     progress,
+    hiddenTopicIds,
+    selectedTopics,
     getTopicProgress,
     recordStudy,
     recordGameWin,
     recordQuizScore,
     toggleMasteredByChild,
     toggleVerifiedByParent,
+    toggleTopicSelectedForStudy,
+    selectAllTopicsForStudy,
+    deselectAllTopicsForStudy,
     resetAllProgress,
     masteredCount,
     parentVerifiedCount,
@@ -30,10 +36,17 @@ export default function App() {
     totalStudies,
   } = useProgress();
 
-  const activeTopicIndex = activeTopicId
-    ? CATECHISM_TOPICS.findIndex((t) => t.id === activeTopicId)
+  const activeTopic = activeTopicId
+    ? CATECHISM_TOPICS.find((t) => t.id === activeTopicId) ?? null
+    : null;
+
+  const readerNavList =
+    activeTopic && selectedTopics.some((t) => t.id === activeTopic.id)
+      ? selectedTopics
+      : CATECHISM_TOPICS;
+  const readerNavIndex = activeTopic
+    ? readerNavList.findIndex((t) => t.id === activeTopic.id)
     : -1;
-  const activeTopic = activeTopicIndex >= 0 ? CATECHISM_TOPICS[activeTopicIndex] : null;
 
   const handleOpenStudy = (topicId: string) => {
     setActiveTopicId(topicId);
@@ -60,7 +73,7 @@ export default function App() {
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900">
       {/* Top Bar: Clean 3-Zone Contract on Desktop + Compact 52px Bar on Mobile */}
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[52px] lg:h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+        <div className="mx-auto flex h-[52px] lg:h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
@@ -85,16 +98,31 @@ export default function App() {
                 setActiveTab('nauka');
               }}
               className={`whitespace-nowrap shrink-0 transition-colors hover:text-stone-900 ${
-                activeTab === 'nauka' ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8' : ''
+                activeTab === 'nauka'
+                  ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8'
+                  : ''
               }`}
             >
-              Nauka i Teksty
+              Nauka
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('slownik')}
+              className={`whitespace-nowrap shrink-0 transition-colors hover:text-stone-900 ${
+                activeTab === 'slownik'
+                  ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8'
+                  : ''
+              }`}
+            >
+              Słownik
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('gry')}
               className={`whitespace-nowrap shrink-0 transition-colors hover:text-stone-900 ${
-                activeTab === 'gry' ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8' : ''
+                activeTab === 'gry'
+                  ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8'
+                  : ''
               }`}
             >
               Gry i Quizy
@@ -103,7 +131,9 @@ export default function App() {
               type="button"
               onClick={() => handleNavClick('postepy')}
               className={`whitespace-nowrap shrink-0 transition-colors hover:text-stone-900 ${
-                activeTab === 'postepy' ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8' : ''
+                activeTab === 'postepy'
+                  ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8'
+                  : ''
               }`}
             >
               Postępy
@@ -112,7 +142,9 @@ export default function App() {
               type="button"
               onClick={() => handleNavClick('rodzic')}
               className={`whitespace-nowrap shrink-0 transition-colors hover:text-stone-900 ${
-                activeTab === 'rodzic' ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8' : ''
+                activeTab === 'rodzic'
+                  ? 'text-stone-900 underline decoration-blue-700 decoration-2 underline-offset-8'
+                  : ''
               }`}
             >
               Dla rodziców
@@ -144,10 +176,10 @@ export default function App() {
             onRecordStudy={recordStudy}
             onToggleMastered={toggleMasteredByChild}
             onStartGame={handleStartGame}
-            prevTopic={activeTopicIndex > 0 ? CATECHISM_TOPICS[activeTopicIndex - 1] : undefined}
+            prevTopic={readerNavIndex > 0 ? readerNavList[readerNavIndex - 1] : undefined}
             nextTopic={
-              activeTopicIndex < CATECHISM_TOPICS.length - 1
-                ? CATECHISM_TOPICS[activeTopicIndex + 1]
+              readerNavIndex >= 0 && readerNavIndex < readerNavList.length - 1
+                ? readerNavList[readerNavIndex + 1]
                 : undefined
             }
           />
@@ -155,9 +187,19 @@ export default function App() {
 
         {activeTab === 'nauka' && !activeTopic && (
           <TopicsCatalog
+            selectedTopics={selectedTopics}
             progress={progress}
-            masteredCount={masteredCount}
             onSelectTopic={handleOpenStudy}
+            onStartGame={handleStartGame}
+            onOpenDictionary={() => handleNavClick('slownik')}
+            onOpenParentPanel={() => handleNavClick('rodzic')}
+          />
+        )}
+
+        {activeTab === 'slownik' && (
+          <DictionaryView
+            hiddenTopicIds={hiddenTopicIds}
+            onOpenStudy={handleOpenStudy}
             onStartGame={handleStartGame}
           />
         )}
@@ -178,6 +220,7 @@ export default function App() {
           <ProgressAndParentView
             mode={activeTab}
             progress={progress}
+            hiddenTopicIds={hiddenTopicIds}
             masteredCount={masteredCount}
             parentVerifiedCount={parentVerifiedCount}
             totalGamesWon={totalGamesWon}
@@ -185,20 +228,24 @@ export default function App() {
             onOpenStudy={handleOpenStudy}
             onStartGame={handleStartGame}
             onToggleParentVerified={toggleVerifiedByParent}
+            onToggleSelectedForStudy={toggleTopicSelectedForStudy}
+            onSelectAllForStudy={selectAllTopicsForStudy}
+            onDeselectAllForStudy={deselectAllTopicsForStudy}
             onResetAll={resetAllProgress}
           />
         )}
       </main>
 
-      {/* Mobile Fixed Bottom Tab Bar (Thumb Zone Ergonomics, <= 15% sticky viewport budget) */}
+      {/* Mobile Fixed Bottom Tab Bar */}
       <nav
         aria-label="Nawigacja mobilna"
         className="fixed bottom-0 left-0 right-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur-md lg:hidden pb-safe"
       >
-        <div className="grid h-16 grid-cols-4 items-center">
+        <div className="grid h-16 grid-cols-5 items-center">
           {(
             [
               { id: 'nauka', label: 'Nauka', icon: BookOpen },
+              { id: 'slownik', label: 'Słownik', icon: BookText },
               { id: 'gry', label: 'Gry', icon: Gamepad2 },
               { id: 'postepy', label: 'Postępy', icon: Award },
               { id: 'rodzic', label: 'Dla rodziców', icon: ShieldCheck },
@@ -211,12 +258,12 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 transition-colors ${
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
                   isActive ? 'text-blue-700' : 'text-stone-500 hover:text-stone-900'
                 }`}
               >
                 <Icon className="h-5 w-5" strokeWidth={isActive ? 2.4 : 1.9} aria-hidden="true" />
-                <span className="text-[11px] font-medium tracking-tight whitespace-nowrap">
+                <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">
                   {item.label}
                 </span>
               </button>

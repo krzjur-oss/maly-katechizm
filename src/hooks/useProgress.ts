@@ -3,6 +3,7 @@ import { CATECHISM_TOPICS } from '../data/catechismData';
 import { ProgressMap, TopicProgress } from '../types/catechism';
 
 const STORAGE_KEY = 'maly-katechizm-progress-v1';
+const HIDDEN_TOPICS_KEY = 'maly-katechizm-hidden-topics-v1';
 
 const DEFAULT_TOPIC_PROGRESS: TopicProgress = {
   studiedCount: 0,
@@ -53,8 +54,25 @@ function loadInitialProgress(): ProgressMap {
   }
 }
 
+function loadInitialHiddenTopicIds(): string[] {
+  try {
+    const raw = localStorage.getItem(HIDDEN_TOPICS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(
+        parsed.filter((id): id is string => typeof id === 'string' && VALID_TOPIC_IDS.has(id))
+      )
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function useProgress() {
   const [progress, setProgress] = useState<ProgressMap>(loadInitialProgress);
+  const [hiddenTopicIds, setHiddenTopicIds] = useState<string[]>(loadInitialHiddenTopicIds);
 
   useEffect(() => {
     try {
@@ -63,6 +81,14 @@ export function useProgress() {
       // Ignore storage quota errors
     }
   }, [progress]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDDEN_TOPICS_KEY, JSON.stringify(hiddenTopicIds));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [hiddenTopicIds]);
 
   const getTopicProgress = useCallback(
     (topicId: string): TopicProgress => {
@@ -160,9 +186,27 @@ export function useProgress() {
     });
   }, []);
 
+  const toggleTopicSelectedForStudy = useCallback((topicId: string) => {
+    if (!VALID_TOPIC_IDS.has(topicId)) return;
+    setHiddenTopicIds((prev) =>
+      prev.includes(topicId) ? prev.filter((id) => id !== topicId) : [...prev, topicId]
+    );
+  }, []);
+
+  const selectAllTopicsForStudy = useCallback(() => {
+    setHiddenTopicIds([]);
+  }, []);
+
+  const deselectAllTopicsForStudy = useCallback(() => {
+    setHiddenTopicIds(CATECHISM_TOPICS.map((t) => t.id));
+  }, []);
+
   const resetAllProgress = useCallback(() => {
     setProgress({});
   }, []);
+
+  const hiddenSet = new Set(hiddenTopicIds);
+  const selectedTopics = CATECHISM_TOPICS.filter((t) => !hiddenSet.has(t.id));
 
   const masteredCount = CATECHISM_TOPICS.filter(
     (t) => progress[t.id]?.masteredByChild || progress[t.id]?.verifiedByParent
@@ -184,12 +228,17 @@ export function useProgress() {
 
   return {
     progress,
+    hiddenTopicIds,
+    selectedTopics,
     getTopicProgress,
     recordStudy,
     recordGameWin,
     recordQuizScore,
     toggleMasteredByChild,
     toggleVerifiedByParent,
+    toggleTopicSelectedForStudy,
+    selectAllTopicsForStudy,
+    deselectAllTopicsForStudy,
     resetAllProgress,
     masteredCount,
     parentVerifiedCount,
