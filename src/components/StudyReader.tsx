@@ -17,6 +17,11 @@ import {
 import { CATECHISM_TOPICS } from '../data/catechismData';
 import { getWordIndexFromCharIndex } from '../utils/speechSync';
 import {
+  drawNextMaskOffset,
+  isRotatingMaskMode,
+  shouldMaskWord,
+} from '../utils/masking';
+import {
   CatechismTopic,
   FontScale,
   GameMode,
@@ -157,6 +162,34 @@ export function StudyReader({
       seg.isRubric ? [] : seg.text.split(/\s+/).filter(Boolean)
     );
   }, [topic.segments]);
+
+  const segmentGlobalWordOffsets = useMemo(() => {
+    let running = 0;
+    return segmentWords.map((words) => {
+      const start = running;
+      running += words.length;
+      return start;
+    });
+  }, [segmentWords]);
+
+  const totalWords = useMemo(
+    () => segmentWords.reduce((sum, arr) => sum + arr.length, 0),
+    [segmentWords]
+  );
+
+  const initializedMaskKeyRef = useRef<string | null>(null);
+  const [maskOffset, setMaskOffset] = useState<number>(0);
+
+  useEffect(() => {
+    if (!isRotatingMaskMode(maskMode)) {
+      initializedMaskKeyRef.current = null;
+      return;
+    }
+    const key = `${topic.id}:${maskMode}`;
+    if (initializedMaskKeyRef.current === key) return;
+    initializedMaskKeyRef.current = key;
+    setMaskOffset(drawNextMaskOffset(topic.id, maskMode, totalWords));
+  }, [topic.id, maskMode, totalWords]);
 
   const [speechPollTick, setSpeechPollTick] = useState(0);
   const [replayTick, setReplayTick] = useState(0);
@@ -428,7 +461,6 @@ export function StudyReader({
         : 'text-xl sm:text-[22px] leading-relaxed';
 
   const isMastered = topicProgress.masteredByChild || topicProgress.verifiedByParent;
-  const totalWords = segmentWords.reduce((sum, arr) => sum + arr.length, 0);
   const completedWords =
     activeWordIndex < 0
       ? 0
@@ -588,10 +620,13 @@ export function StudyReader({
                         const isWordSpoken =
                           isSegCompleted || (isSegActive && wordIdx < activeWordIndex);
 
-                        let shouldMask = false;
-                        if (maskMode === 'every4') shouldMask = wordIdx % 4 === 2;
-                        else if (maskMode === 'every2') shouldMask = wordIdx % 2 === 1;
-                        else if (maskMode === 'initials') shouldMask = true;
+                        const globalWordIdx =
+                          (segmentGlobalWordOffsets[segIdx] ?? 0) + wordIdx;
+                        const shouldMask = shouldMaskWord(
+                          globalWordIdx,
+                          maskMode,
+                          maskOffset
+                        );
 
                         const isRevealed = Boolean(revealedWords[wordKey]);
                         const displayWord =
@@ -798,7 +833,16 @@ export function StudyReader({
                   <button
                     key={item.id}
                     type="button"
+                    title={
+                      isRotatingMaskMode(item.id)
+                        ? 'Kliknij ponownie, aby zakryć inne słowa'
+                        : undefined
+                    }
                     onClick={() => {
+                      if (isRotatingMaskMode(item.id)) {
+                        initializedMaskKeyRef.current = `${topic.id}:${item.id}`;
+                        setMaskOffset(drawNextMaskOffset(topic.id, item.id, totalWords));
+                      }
                       onChangeMaskMode(item.id);
                       setRevealedWords({});
                     }}

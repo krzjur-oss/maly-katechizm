@@ -14,7 +14,7 @@ import {
 import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS, MATCH_PAIR_SETS } from '../data/catechismData';
 import { PWAInstallButton } from './PWAInstallControls';
 
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.7.1';
 
 interface ChangelogEntry {
   version: string;
@@ -23,6 +23,16 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.7.1',
+    title: 'Zmienne zakrywanie słów w Nauce i zwijana historia zmian',
+    items: [
+      'W zakładce „Nauka” tryby „Co 2. słowo” i „Co 4. słowo” za każdym uruchomieniem (także po ponownym kliknięciu aktywnego przycisku, zmianie tematu, powrocie do zakładki lub odświeżeniu strony) zakrywają inny zestaw słów w całym tekście.',
+      'Dodano moduł src/utils/masking.ts z trwałą rotacją przesunięć (zapisywaną w localStorage z bezpiecznym trybem awaryjnym w pamięci RAM) oraz zabezpieczeniem gwarantującym zakrycie co najmniej jednego słowa w krótkich tekstach.',
+      'W zakładce „O programie” historia zmian jest teraz rozwijana — domyślnie rozwinięty jest tylko najnowszy wpis, a starsze można pojedynczo rozwijać i zwijać.',
+      'Dodano 5 testów jednostkowych Vitest dla rotacji zakrywania słów (łącznie 39 testów w 9 plikach).',
+    ],
+  },
   {
     version: '1.7.0',
     title: 'Większa baza 336 pytań i pełna rotacja pozycji poprawnej odpowiedzi',
