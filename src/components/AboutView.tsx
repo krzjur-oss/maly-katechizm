@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   BookOpen,
   Check,
+  ChevronDown,
   Copy,
   History,
   Info,
@@ -13,7 +14,7 @@ import {
 import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS, MATCH_PAIR_SETS } from '../data/catechismData';
 import { PWAInstallButton } from './PWAInstallControls';
 
-export const APP_VERSION = '1.6.1';
+export const APP_VERSION = '1.7.0';
 
 interface ChangelogEntry {
   version: string;
@@ -22,6 +23,16 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.7.0',
+    title: 'Większa baza 336 pytań i pełna rotacja pozycji poprawnej odpowiedzi',
+    items: [
+      'Rozbudowano bazę quizową ze 159 do 336 pytań — każdy z 28 tematów ma teraz dokładnie 12 pytań łączących znajomość treści modlitw ze zrozumieniem i wyjaśnieniami.',
+      'Wprowadzono trwałą rotację pozycji poprawnej odpowiedzi dla każdego pytania (zapisywaną w pamięci lokalnej przeglądarki): wszystkie możliwe miejsca (np. A, B, C, D) są wykorzystywane przed powtórzeniem, także po odświeżeniu strony.',
+      'Na granicy nowego cyklu pozycja poprawnej odpowiedzi nie powtarza bezpośrednio ostatnio użytego miejsca.',
+      'Rozszerzono testy jednostkowe Vitest o kontrolę 12 pytań na temat (336 łącznie), brak duplikatów oraz pełny cykl rotacji odpowiedzi (również po symulowanym odświeżeniu i w trybie awaryjnym).',
+    ],
+  },
   {
     version: '1.6.1',
     title: 'Audyt weryfikacyjno-naprawczy i testy logiki',
@@ -125,7 +136,14 @@ const CHANGELOG: ChangelogEntry[] = [
 
 export function AboutView() {
   const [copied, setCopied] = useState(false);
+  const [expandedVersions, setExpandedVersions] = useState<Record<string, boolean>>(() =>
+    CHANGELOG[0] ? { [CHANGELOG[0].version]: true } : {}
+  );
   const authorEmail = 'kjureczek@proton.me';
+
+  const toggleVersion = (version: string) => {
+    setExpandedVersions((prev) => ({ ...prev, [version]: !prev[version] }));
+  };
 
   const handleCopyEmail = async () => {
     try {
@@ -327,21 +345,46 @@ export function AboutView() {
         </div>
 
         <div className="divide-y divide-stone-100">
-          {CHANGELOG.map((entry) => (
-            <div key={entry.version} className="py-4 first:pt-0 last:pb-0 space-y-2">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <span className="font-display text-lg font-semibold tabular-nums text-blue-700">
-                  v{entry.version}
-                </span>
-                <span className="text-sm font-semibold text-stone-900">{entry.title}</span>
+          {CHANGELOG.map((entry) => {
+            const isExpanded = Boolean(expandedVersions[entry.version]);
+            const buttonId = `changelog-toggle-${entry.version}`;
+            const panelId = `changelog-panel-${entry.version}`;
+
+            return (
+              <div key={entry.version}>
+                <button
+                  type="button"
+                  id={buttonId}
+                  aria-expanded={isExpanded}
+                  aria-controls={panelId}
+                  onClick={() => toggleVersion(entry.version)}
+                  className="flex min-h-[44px] w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-stone-50/80 rounded-lg px-1.5 -mx-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <span className="font-display text-lg font-semibold tabular-nums text-blue-700">
+                      v{entry.version}
+                    </span>
+                    <span className="text-sm font-semibold text-stone-900">{entry.title}</span>
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${
+                      isExpanded ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {isExpanded && (
+                  <div id={panelId} role="region" aria-labelledby={buttonId} className="pb-4 pt-1">
+                    <ul className="space-y-1.5 pl-4 text-sm leading-relaxed text-stone-600 list-disc">
+                      {entry.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-              <ul className="space-y-1.5 pl-4 text-sm leading-relaxed text-stone-600 list-disc">
-                {entry.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

@@ -81,4 +81,30 @@ describe('Integralność danych katechizmowych', () => {
       }
     }
   });
+
+  it('każdy z 28 tematów ma dokładnie 12 pytań quizowych (łącznie 336) bez pustych pól i duplikatów treści', () => {
+    expect(CATECHISM_TOPICS).toHaveLength(28);
+    expect(ALL_QUIZ_QUESTIONS).toHaveLength(336);
+
+    for (const topic of CATECHISM_TOPICS) {
+      expect(
+        topic.quizQuestions.length,
+        `Temat "${topic.id}" powinien mieć 12 pytań`
+      ).toBe(12);
+
+      const seenPrompts = new Set<string>();
+      for (const q of topic.quizQuestions) {
+        expect(q.question.trim().length, `Puste pytanie ${q.id}`).toBeGreaterThan(0);
+        expect(q.explanation.trim().length, `Puste wyjaśnienie ${q.id}`).toBeGreaterThan(0);
+        expect(q.options.every((o) => o.trim().length > 0), `Pusta opcja w ${q.id}`).toBe(true);
+
+        const normalizedPrompt = q.question.trim().toLowerCase();
+        expect(
+          seenPrompts.has(normalizedPrompt),
+          `Powtórzona treść pytania w temacie "${topic.id}": ${q.question}`
+        ).toBe(false);
+        seenPrompts.add(normalizedPrompt);
+      }
+    }
+  });
 });

@@ -1,6 +1,8 @@
 import { CatechismTopic, QuizQuestion } from '../types/catechism';
+import { EXTRA_QUIZ_QUESTIONS_PART_1 } from './extraQuizQuestionsPart1';
+import { EXTRA_QUIZ_QUESTIONS_PART_2 } from './extraQuizQuestionsPart2';
 
-export const CATECHISM_TOPICS: CatechismTopic[] = [
+const BASE_CATECHISM_TOPICS: CatechismTopic[] = [
   {
     id: 'znak-krzyza',
     number: 1,
@@ -2710,6 +2712,16 @@ export const CATECHISM_TOPICS: CatechismTopic[] = [
     ],
   },
 ];
+
+const EXTRA_QUIZ_QUESTIONS: Record<string, QuizQuestion[]> = {
+  ...EXTRA_QUIZ_QUESTIONS_PART_1,
+  ...EXTRA_QUIZ_QUESTIONS_PART_2,
+};
+
+export const CATECHISM_TOPICS: CatechismTopic[] = BASE_CATECHISM_TOPICS.map((topic) => ({
+  ...topic,
+  quizQuestions: [...topic.quizQuestions, ...(EXTRA_QUIZ_QUESTIONS[topic.id] ?? [])],
+}));
 
 export const ALL_QUIZ_QUESTIONS: QuizQuestion[] = CATECHISM_TOPICS.flatMap(
   (topic) => topic.quizQuestions
