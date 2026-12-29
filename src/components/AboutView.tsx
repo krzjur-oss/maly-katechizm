@@ -13,8 +13,9 @@ import {
 } from 'lucide-react';
 import { ALL_QUIZ_QUESTIONS, CATECHISM_TOPICS, MATCH_PAIR_SETS } from '../data/catechismData';
 import { PWAInstallButton } from './PWAInstallControls';
+import { LegalDocumentsSection } from './LegalDocumentsSection';
 
-export const APP_VERSION = '1.7.1';
+export const APP_VERSION = '1.8.0';
 
 interface ChangelogEntry {
   version: string;
@@ -23,6 +24,17 @@ interface ChangelogEntry {
 }
 
 const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.8.0',
+    title: 'Licencja, regulamin i okno pierwszego uruchomienia',
+    items: [
+      'Dodano okno dialogowe wyświetlane podczas pierwszego uruchomienia programu, wymagające otwarcia obu zakładek (Regulamin i Licencja) oraz potwierdzenia zapoznania się z ich treścią (zapis w localStorage powiązany z wersją dokumentów i trybem awaryjnym w pamięci sesji).',
+      'Dodano pliki LICENSE.md (własnościowa, niekomercyjna licencja edukacyjna), REGULAMIN.md oraz THIRD_PARTY_NOTICES.md (wykaz bibliotek zewnętrznych, fontów, grafik Google AI Studio i źródeł tekstów).',
+      'Dodano w zakładce „O programie” rozwijaną sekcję „Dokumenty prawne i źródła” działającą w pełni offline.',
+      'Zaktualizowano README.md do aktualnych parametrów aplikacji (336 pytań, 28 wyjaśnień, funkcje offline i odnośniki do dokumentów prawnych).',
+      'Dodano 6 nowych testów jednostkowych Vitest (spójność dokumentów prawnych i zapis potwierdzenia; łącznie 45 testów w 11 plikach).',
+    ],
+  },
   {
     version: '1.7.1',
     title: 'Zmienne zakrywanie słów w Nauce i zwijana historia zmian',
@@ -397,6 +409,9 @@ export function AboutView() {
           })}
         </div>
       </section>
+
+      {/* Legal Documents & Third-Party Notices */}
+      <LegalDocumentsSection />
 
       {/* Author & Contact */}
       <section

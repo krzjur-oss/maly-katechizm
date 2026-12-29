@@ -3,6 +3,7 @@ import { Award, BookOpen, BookText, Gamepad2, Info, ShieldCheck } from 'lucide-r
 import { AboutView } from './components/AboutView';
 import { DictionaryView } from './components/DictionaryView';
 import { GamesHub } from './components/GamesHub';
+import { LegalOnboardingModal } from './components/LegalOnboardingModal';
 import { OfflineBanner, StorageWarningBanner } from './components/PWAInstallControls';
 import { ProgressAndParentView } from './components/ProgressAndParentView';
 import { StudyReader } from './components/StudyReader';
@@ -11,6 +12,7 @@ import { TopicsCatalog } from './components/TopicsCatalog';
 import { CATECHISM_TOPICS } from './data/catechismData';
 import { useProgress } from './hooks/useProgress';
 import { ActiveTab, FontScale, GameMode, MaskMode, PaceSpeed } from './types/catechism';
+import { hasAcceptedLegalDocs, recordLegalDocsAccepted } from './utils/legalAcceptance';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('nauka');
@@ -21,6 +23,12 @@ export default function App() {
   const [fontScale, setFontScale] = useState<FontScale>('md');
   const [pace, setPace] = useState<PaceSpeed>('normal');
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(false);
+  const [legalAccepted, setLegalAccepted] = useState<boolean>(() => hasAcceptedLegalDocs());
+
+  const handleAcceptLegalDocs = () => {
+    recordLegalDocsAccepted();
+    setLegalAccepted(true);
+  };
 
   const {
     progress,
@@ -78,7 +86,12 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-stone-900">
+    <>
+      <div
+        inert={!legalAccepted}
+        aria-hidden={!legalAccepted}
+        className="min-h-screen bg-[#FAF9F6] text-stone-900"
+      >
       {/* Top Bar: Clean 3-Zone Contract on Desktop + Compact 52px Bar on Mobile */}
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-[52px] lg:h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
@@ -306,7 +319,10 @@ export default function App() {
         </div>
       </nav>
 
-      <SWUpdateBanner />
-    </div>
+        <SWUpdateBanner />
+      </div>
+
+      <LegalOnboardingModal isOpen={!legalAccepted} onAccept={handleAcceptLegalDocs} />
+    </>
   );
 }
